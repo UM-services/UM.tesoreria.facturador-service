@@ -6,6 +6,8 @@ import um.tesoreria.facturador.hexagonal.facturacion.datos.facturacionElectronic
 import um.tesoreria.facturador.hexagonal.facturacion.datos.facturacionElectronica.domain.ports.in.RegistrarFacturacionElectronicaUseCase;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.facturacionElectronica.domain.ports.out.FacturacionElectronicaRepository;
 
+import java.util.List;
+
 @Component
 @RequiredArgsConstructor
 public class RegistrarFacturacionElectronicaUseCaseImpl implements RegistrarFacturacionElectronicaUseCase {
@@ -15,6 +17,11 @@ public class RegistrarFacturacionElectronicaUseCaseImpl implements RegistrarFact
     @Override
     public FacturacionElectronica registrar(FacturacionElectronica facturacionElectronica) {
         return facturacionElectronicaRepository.registrar(facturacionElectronica);
+    }
+
+    @Override
+    public List<FacturacionElectronica> registrarLote(List<FacturacionElectronica> facturaciones) {
+        return facturacionElectronicaRepository.registrarLote(facturaciones);
     }
 
 }

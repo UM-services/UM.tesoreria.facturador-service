@@ -31,8 +31,16 @@ public class FacturacionElectronicaService {
         return getFacturacionesPendientesUseCase.getPendientes();
     }
 
+    public boolean existsByChequeraPagoId(Long chequeraPagoId) {
+        return getFacturacionElectronicaByPagoUseCase.existsByChequeraPagoId(chequeraPagoId);
+    }
+
     public FacturacionElectronica registrar(FacturacionElectronica facturacionElectronica) {
         return registrarFacturacionElectronicaUseCase.registrar(facturacionElectronica);
+    }
+
+    public List<FacturacionElectronica> registrarLote(List<FacturacionElectronica> facturaciones) {
+        return registrarFacturacionElectronicaUseCase.registrarLote(facturaciones);
     }
 
 }

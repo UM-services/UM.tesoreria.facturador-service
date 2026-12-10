@@ -7,6 +7,27 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-10
+
+### Added
+- feat(emision): emisión masiva en lote. `FacturarPendientesUseCaseImpl` consulta los pagos pendientes en una sola llamada por rango (`POST /pendientesFactura/rango`), emite los CAE en AFIP y registra las facturas en lotes mediante el nuevo alta masiva de core (`POST /facturacionElectronica/lote`), con reintento factura por factura si el lote falla para no perder ningún CAE ya emitido.
+- feat(emision): caché por corrida de los datos fiscales (`ChequeraFacturacionElectronica`) por chequera, incluyendo los "no existe", para no repetir el `GET` en alumnos con varias cuotas del período.
+- feat(config): nueva configuración `app.facturacion` (`FacturacionProperties`) con `emision-cron`, `dias-atras` (90), `dias-adelante` (2) y `lote-size` (50), sobreescribible por variables de entorno `APP_FACTURACION_*`. El cron de la emisión nocturna deja de estar fijo en 02:00 y pasa a ser configurable sin deploy.
+- feat(emision): exclusión mutua con `AtomicBoolean` entre el cron y el disparo manual (o dos disparos manuales); una ejecución concurrente responde `"Proceso en curso"` sin emitir.
+
+### Changed
+- refactor(emision): `FacturarCuotaUseCase` separa la emisión AFIP (`emitir`, devuelve la factura sin persistir) del alta individual (`facturarCuota`), de modo que el proceso masivo acumule y registre en lote. La resolución de `Comprobante` se hace una vez por corrida y se omiten los pagos sin comprobante electrónico.
+- chore(emision): se elimina la llamada de diagnóstico `facturacionAfipService.test()` de cada emisión y se agregan logs de resumen (emitidas, registradas, no facturadas).
+
+### Fixed
+- fix(emision): la idempotencia de `FacturarPagoUseCaseImpl` usa `GET /pago/{chequeraPagoId}/existe` en lugar de interpretar cualquier excepción de core como "no facturado", evitando reemitir un CAE por un error de red o del servicio.
+- fix(emision): `razonSocial`, `cuit` y `condicionIva` nulos o vacíos ya no provocan `NullPointerException`; se aplican valores por defecto (`DU`, `CONDICION_IVA_DEFAULT`).
+- fix(emision): los fallos al facturar un pago individual se registran y continúan con el resto del proceso, en lugar de cortar toda la corrida.
+
+### Fuente
+- Basado en análisis de cambios staged (`git diff HEAD`) en `src/main/java`, `src/test/java`, `src/main/resources/bootstrap.yml` y `pom.xml`.
+- Fecha de release tomada de la fecha del entorno de trabajo.
+
 ## [0.5.2] - 2026-10-23
 
 ### Changed

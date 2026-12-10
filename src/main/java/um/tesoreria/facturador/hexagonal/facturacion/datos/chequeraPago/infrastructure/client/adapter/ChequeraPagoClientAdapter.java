@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraPago.domain.model.ChequeraPago;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraPago.domain.ports.out.ChequeraPagoRepository;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraPago.infrastructure.client.ChequeraPagoClient;
+import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraPago.infrastructure.client.dto.PendientesFacturaRangoRequest;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraPago.infrastructure.client.mapper.ChequeraPagoMapper;
 
 import java.time.OffsetDateTime;
@@ -22,6 +23,14 @@ public class ChequeraPagoClientAdapter implements ChequeraPagoRepository {
     @Override
     public List<ChequeraPago> findPendientesFactura(OffsetDateTime fechaPago) {
         return chequeraPagoClient.pendientesFactura(fechaPago).stream()
+                .map(chequeraPagoMapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<ChequeraPago> findPendientesFactura(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
+        return chequeraPagoClient
+                .pendientesFacturaRango(new PendientesFacturaRangoRequest(fechaDesde, fechaHasta)).stream()
                 .map(chequeraPagoMapper::toDomain)
                 .toList();
     }

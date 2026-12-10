@@ -9,14 +9,13 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraPago.application.service.ChequeraPagoService;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraPago.domain.model.ChequeraPago;
-import um.tesoreria.facturador.hexagonal.facturacion.datos.facturacionElectronica.application.exception.FacturacionElectronicaException;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.facturacionElectronica.application.service.FacturacionElectronicaService;
-import um.tesoreria.facturador.hexagonal.facturacion.datos.facturacionElectronica.domain.model.FacturacionElectronica;
 import um.tesoreria.facturador.hexagonal.facturacion.procesos.emision.domain.ports.in.FacturarCuotaUseCase;
 
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -39,10 +38,20 @@ class FacturarPagoUseCaseImplTest {
 
     @Test
     void conFacturaPreviaNoConsultaElPagoNiFactura() {
-        when(facturacionElectronicaService.getByChequeraPagoId(PAGO_ID))
-                .thenReturn(FacturacionElectronica.builder().facturacionElectronicaId(98L).build());
+        when(facturacionElectronicaService.existsByChequeraPagoId(PAGO_ID)).thenReturn(true);
 
         assertThat(useCase.facturarPago(PAGO_ID)).isEqualTo("ERROR: Facturación previa");
+
+        verifyNoInteractions(chequeraPagoService, facturarCuotaUseCase);
+    }
+
+    @Test
+    void unErrorConsultandoLaFacturaNoSeInterpretaComoPendiente() {
+        when(facturacionElectronicaService.existsByChequeraPagoId(PAGO_ID))
+                .thenThrow(new IllegalStateException("core no disponible"));
+
+        assertThatThrownBy(() -> useCase.facturarPago(PAGO_ID))
+                .isInstanceOf(IllegalStateException.class);
 
         verifyNoInteractions(chequeraPagoService, facturarCuotaUseCase);
     }
@@ -66,8 +75,7 @@ class FacturarPagoUseCaseImplTest {
     }
 
     private void stubPagoPendiente() {
-        when(facturacionElectronicaService.getByChequeraPagoId(PAGO_ID))
-                .thenThrow(new FacturacionElectronicaException(PAGO_ID));
+        when(facturacionElectronicaService.existsByChequeraPagoId(PAGO_ID)).thenReturn(false);
         when(chequeraPagoService.getById(PAGO_ID)).thenReturn(pago());
     }
 
