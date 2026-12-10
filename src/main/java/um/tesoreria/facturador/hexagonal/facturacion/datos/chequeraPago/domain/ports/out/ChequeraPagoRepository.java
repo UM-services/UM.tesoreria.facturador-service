@@ -10,6 +10,8 @@ public interface ChequeraPagoRepository {
 
     List<ChequeraPago> findPendientesFactura(OffsetDateTime fechaPago);
 
+    List<ChequeraPago> findPendientesFactura(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta);
+
     Optional<ChequeraPago> findByChequeraPagoId(Long chequeraPagoId);
 
 }

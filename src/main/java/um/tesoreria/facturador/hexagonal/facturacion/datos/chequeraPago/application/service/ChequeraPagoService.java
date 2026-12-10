@@ -20,6 +20,10 @@ public class ChequeraPagoService {
         return getPendientesFacturaUseCase.getPendientes(fechaPago);
     }
 
+    public List<ChequeraPago> getPendientes(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
+        return getPendientesFacturaUseCase.getPendientes(fechaDesde, fechaHasta);
+    }
+
     public ChequeraPago getById(Long chequeraPagoId) {
         return getChequeraPagoUseCase.getById(chequeraPagoId);
     }

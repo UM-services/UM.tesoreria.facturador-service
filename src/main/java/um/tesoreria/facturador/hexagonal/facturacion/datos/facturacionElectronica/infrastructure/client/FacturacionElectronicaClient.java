@@ -26,7 +26,13 @@ public interface FacturacionElectronicaClient {
     @GetMapping("/pago/{chequeraPagoId}")
     FacturacionElectronicaDto findByChequeraPagoId(@PathVariable Long chequeraPagoId);
 
+    @GetMapping("/pago/{chequeraPagoId}/existe")
+    Boolean existsByChequeraPagoId(@PathVariable Long chequeraPagoId);
+
     @PostMapping("/")
     FacturacionElectronicaDto add(@RequestBody FacturacionElectronicaDto facturacionElectronica);
+
+    @PostMapping("/lote")
+    List<FacturacionElectronicaDto> addLote(@RequestBody List<FacturacionElectronicaDto> facturaciones);
 
 }

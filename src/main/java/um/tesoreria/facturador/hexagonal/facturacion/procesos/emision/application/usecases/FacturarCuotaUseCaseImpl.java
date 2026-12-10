@@ -24,6 +24,9 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 
 /*
  * Excepcion autorizada (M1, patron tesoreria-guarani): este slice de proceso compone
@@ -50,7 +53,19 @@ public class FacturarCuotaUseCaseImpl implements FacturarCuotaUseCase {
 
     @Override
     public boolean facturarCuota(ChequeraPago chequeraPago) {
-        log.debug("Processing FacturarCuotaUseCaseImpl.facturarCuota");
+        Comprobante comprobante = comprobanteService.getById(COMPROBANTE_FACTURA);
+        FacturacionElectronica factura = emitir(chequeraPago, comprobante, new HashMap<>());
+        if (factura == null) {
+            return false;
+        }
+        facturacionElectronicaService.registrar(factura);
+        return true;
+    }
+
+    @Override
+    public FacturacionElectronica emitir(ChequeraPago chequeraPago, Comprobante comprobante,
+                                         Map<Long, Optional<ChequeraFacturacionElectronica>> chequeras) {
+        log.debug("Processing FacturarCuotaUseCaseImpl.emitir");
         if (chequeraPago == null) {
             throw new FacturacionException();
         }
@@ -71,20 +86,11 @@ public class FacturarCuotaUseCaseImpl implements FacturarCuotaUseCase {
             throw new FacturacionException(chequeraPago.getChequeraPagoId());
         }
 
-        Comprobante comprobante = comprobanteService.getById(COMPROBANTE_FACTURA);
-        log.debug("Comprobante -> {}", comprobante);
-
         if (comprobante.getFacturacionElectronica() == 0) {
-            return false;
+            return null;
         }
 
-        ChequeraFacturacionElectronica chequeraFacturacionElectronica;
-        try {
-            chequeraFacturacionElectronica = chequeraFacturacionElectronicaService.getByChequeraId(chequeraPago.getChequeraId());
-            log.debug("ChequeraFacturacionElectronica -> {}", chequeraFacturacionElectronica);
-        } catch (Exception e) {
-            chequeraFacturacionElectronica = new ChequeraFacturacionElectronica();
-        }
+        ChequeraFacturacionElectronica chequeraFacturacionElectronica = datosFiscales(chequeraPago, chequeras);
 
         Integer tipoAfip = comprobante.getComprobanteAfipId();
         Integer puntoVenta = comprobante.getPuntoVenta();
@@ -92,9 +98,13 @@ public class FacturarCuotaUseCaseImpl implements FacturarCuotaUseCase {
 
         int tipoDocumentoAfip = TIPO_DOCUMENTO_CUIT;
         String tipoDocumento = "CUIT";
-        String apellido = chequeraFacturacionElectronica.getRazonSocial();
+        String razonSocial = chequeraFacturacionElectronica.getRazonSocial() == null
+                ? "" : chequeraFacturacionElectronica.getRazonSocial();
+        String apellido = razonSocial;
         String nombre = "";
-        String numeroDocumento = chequeraFacturacionElectronica.getCuit().trim().replace("-", "");
+        String cuit = chequeraFacturacionElectronica.getCuit() == null
+                ? "" : chequeraFacturacionElectronica.getCuit();
+        String numeroDocumento = cuit.trim().replace("-", "");
 
         if (numeroDocumento.isEmpty()) {
             tipoDocumento = "DU";
@@ -119,7 +129,6 @@ public class FacturarCuotaUseCaseImpl implements FacturarCuotaUseCase {
                 .idCondicionIva(ID_CONDICION_IVA)
                 .build();
 
-        log.info("Afip Test -> {}", facturacionAfipService.test());
         log.debug("Facturacion -> {}", solicitud);
 
         RespuestaFacturacionAfip facturacion;
@@ -128,35 +137,54 @@ public class FacturarCuotaUseCaseImpl implements FacturarCuotaUseCase {
             log.debug("Facturacion -> {}", facturacion);
         } catch (Exception e) {
             log.debug("Servicio de Facturación NO disponible");
-            return false;
+            return null;
         }
 
-        if (facturacion.getResultado().equals("A")) {
-            LocalDate localDate = LocalDate.parse(facturacion.getVencimientoCae(), FORMATO_VENCIMIENTO_CAE);
-            OffsetDateTime fechaVencimientoCae = OffsetDateTime.of(localDate, LocalTime.MIDNIGHT, ZoneOffset.UTC);
-
-            FacturacionElectronica facturacionElectronica = FacturacionElectronica.builder()
-                    .chequeraPagoId(chequeraPago.getChequeraPagoId())
-                    .comprobanteId(comprobante.getComprobanteId())
-                    .numeroComprobante(facturacion.getNumeroComprobante())
-                    .personaId(chequeraPago.getPersonaId())
-                    .tipoDocumento(tipoDocumento)
-                    .apellido(apellido)
-                    .nombre(nombre)
-                    .cuit(numeroDocumento)
-                    .condicionIva(chequeraFacturacionElectronica.getCondicionIva().isEmpty()
-                            ? CONDICION_IVA_DEFAULT
-                            : chequeraFacturacionElectronica.getCondicionIva())
-                    .importe(chequeraPago.getImporte())
-                    .cae(facturacion.getCae())
-                    .fechaRecibo(OffsetDateTime.now(ZoneOffset.UTC)
-                            .withHour(0).withMinute(0).withSecond(0).withNano(0))
-                    .fechaVencimientoCae(fechaVencimientoCae)
-                    .build();
-            facturacionElectronicaService.registrar(facturacionElectronica);
-            return true;
+        if (!"A".equals(facturacion.getResultado())) {
+            return null;
         }
-        return false;
+
+        LocalDate localDate = LocalDate.parse(facturacion.getVencimientoCae(), FORMATO_VENCIMIENTO_CAE);
+        OffsetDateTime fechaVencimientoCae = OffsetDateTime.of(localDate, LocalTime.MIDNIGHT, ZoneOffset.UTC);
+        String condicionIva = chequeraFacturacionElectronica.getCondicionIva();
+
+        return FacturacionElectronica.builder()
+                .chequeraPagoId(chequeraPago.getChequeraPagoId())
+                .comprobanteId(comprobante.getComprobanteId())
+                .numeroComprobante(facturacion.getNumeroComprobante())
+                .personaId(chequeraPago.getPersonaId())
+                .tipoDocumento(tipoDocumento)
+                .apellido(apellido)
+                .nombre(nombre)
+                .cuit(numeroDocumento)
+                .condicionIva(condicionIva == null || condicionIva.isEmpty()
+                        ? CONDICION_IVA_DEFAULT
+                        : condicionIva)
+                .importe(chequeraPago.getImporte())
+                .cae(facturacion.getCae())
+                .fechaRecibo(OffsetDateTime.now(ZoneOffset.UTC)
+                        .withHour(0).withMinute(0).withSecond(0).withNano(0))
+                .fechaVencimientoCae(fechaVencimientoCae)
+                .build();
+    }
+
+    /**
+     * Los datos fiscales del emisor se cachean por chequera dentro de la corrida: un alumno
+     * con varias cuotas en el período no repite el GET.
+     */
+    private ChequeraFacturacionElectronica datosFiscales(ChequeraPago chequeraPago,
+                                                         Map<Long, Optional<ChequeraFacturacionElectronica>> chequeras) {
+        Long chequeraId = chequeraPago.getChequeraId();
+        Optional<ChequeraFacturacionElectronica> cacheada = chequeras.get(chequeraId);
+        if (cacheada == null) {
+            try {
+                cacheada = Optional.of(chequeraFacturacionElectronicaService.getByChequeraId(chequeraId));
+            } catch (Exception e) {
+                cacheada = Optional.empty();
+            }
+            chequeras.put(chequeraId, cacheada);
+        }
+        return cacheada.orElseGet(ChequeraFacturacionElectronica::new);
     }
 
 }

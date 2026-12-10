@@ -17,6 +17,7 @@ import org.springframework.format.support.DefaultFormattingConversionService;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraCuota.infrastructure.client.ChequeraCuotaClient;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraFacturacionElectronica.infrastructure.client.ChequeraFacturacionElectronicaClient;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraPago.infrastructure.client.ChequeraPagoClient;
+import um.tesoreria.facturador.hexagonal.facturacion.datos.chequeraPago.infrastructure.client.dto.PendientesFacturaRangoRequest;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.comprobante.infrastructure.client.ComprobanteClient;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.facturacionElectronica.infrastructure.client.FacturacionElectronicaClient;
 import um.tesoreria.facturador.hexagonal.facturacion.datos.facturacionElectronica.infrastructure.client.dto.FacturacionElectronicaDto;
@@ -80,6 +81,11 @@ class FeignClientsContractTest {
         assertThat(http.last.url()).isEqualTo(base(ChequeraPagoClient.class)
                 + "/pendientesFactura/2026-07-22T00%3A00%3A00-03%3A00");
 
+        target(ChequeraPagoClient.class).pendientesFacturaRango(
+                new PendientesFacturaRangoRequest(fecha, fecha.plusDays(90)));
+        assertThat(http.last.httpMethod()).isEqualTo(Request.HttpMethod.POST);
+        assertThat(http.last.url()).isEqualTo(base(ChequeraPagoClient.class) + "/pendientesFactura/rango");
+
         target(ChequeraPagoClient.class).findByChequeraPagoId(99L);
         assertThat(http.last.httpMethod()).isEqualTo(Request.HttpMethod.GET);
         assertThat(http.last.url()).isEqualTo(base(ChequeraPagoClient.class) + "/99");
@@ -128,6 +134,15 @@ class FeignClientsContractTest {
 
         target(FacturacionElectronicaClient.class).findByChequeraPagoId(99L);
         assertThat(http.last.url()).isEqualTo(base(FacturacionElectronicaClient.class) + "/pago/99");
+
+        target(FacturacionElectronicaClient.class).existsByChequeraPagoId(99L);
+        assertThat(http.last.httpMethod()).isEqualTo(Request.HttpMethod.GET);
+        assertThat(http.last.url()).isEqualTo(base(FacturacionElectronicaClient.class) + "/pago/99/existe");
+
+        target(FacturacionElectronicaClient.class).addLote(
+                java.util.List.of(FacturacionElectronicaDto.builder().chequeraPagoId(1L).build()));
+        assertThat(http.last.httpMethod()).isEqualTo(Request.HttpMethod.POST);
+        assertThat(http.last.url()).isEqualTo(base(FacturacionElectronicaClient.class) + "/lote");
     }
 
     @Test
