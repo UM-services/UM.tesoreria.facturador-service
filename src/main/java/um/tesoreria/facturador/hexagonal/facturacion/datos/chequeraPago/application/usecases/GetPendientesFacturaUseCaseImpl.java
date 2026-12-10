@@ -20,4 +20,9 @@ public class GetPendientesFacturaUseCaseImpl implements GetPendientesFacturaUseC
         return chequeraPagoRepository.findPendientesFactura(fechaPago);
     }
 
+    @Override
+    public List<ChequeraPago> getPendientes(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta) {
+        return chequeraPagoRepository.findPendientesFactura(fechaDesde, fechaHasta);
+    }
+
 }

@@ -8,7 +8,7 @@
 ![Spring Cloud](https://img.shields.io/badge/Spring_Cloud-2025.1.4-green?style=for-the-badge&logo=spring-cloud)
 
 #### Bases de Datos y Caché
-![Caffeine](https://img.shields.io/badge/Caffeine_Cache-3.1.8-blue?style=for-the-badge)
+![Caffeine](https://img.shields.io/badge/Caffeine_Cache-3.2.4-blue?style=for-the-badge)
 
 #### Herramientas de Desarrollo
 ![Maven](https://img.shields.io/badge/Maven-3.9+-blue?style=for-the-badge&logo=apache-maven)
@@ -18,7 +18,9 @@
 #### Frameworks y Librerías
 ![Spring WebFlux](https://img.shields.io/badge/Spring_WebFlux-4.1.x-green?style=for-the-badge&logo=spring)
 ![Spring Actuator](https://img.shields.io/badge/Spring_Actuator-4.1.x-green?style=for-the-badge&logo=spring)
-![Lombok](https://img.shields.io/badge/Lombok-1.18.30-pink?style=for-the-badge)
+![Lombok](https://img.shields.io/badge/Lombok-1.18.48-pink?style=for-the-badge)
+![OpenFeign](https://img.shields.io/badge/OpenFeign-declarative_clients-green?style=for-the-badge)
+![Consul](https://img.shields.io/badge/Consul-service_discovery-F24C53?style=for-the-badge&logo=consul)
 
 #### Documentación y API
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1.1-blue?style=for-the-badge&logo=openapi)
@@ -91,14 +93,25 @@ bajo `um.tesoreria.facturador.hexagonal.facturacion`:
 
 ### Características Principales
 - Integración con Consul para registro de servicios
-- Caché distribuido con Caffeine
+- Caché en memoria con Caffeine
 - Validación de datos con Spring Validation
 - Documentación automática con OpenAPI
 - Monitoreo con Spring Actuator
 - Comunicación síncrona con tesoreria-sender-service
 - Envío programado de facturas pendientes cada 5 minutos
-- Facturación programada de pendientes todos los días a las 02:00
-- Procesamiento automático de lotes de hasta 100 facturas
+- Facturación programada de pendientes con cron configurable (por defecto todos los días a las 02:00)
+- Emisión masiva en lotes configurables (50 facturas por defecto) con alta masiva en core
+- Verificación de idempotencia previa a emitir (`/pago/{chequeraPagoId}/existe`) para no duplicar CAE
+- Exclusión mutua entre el cron y el disparo manual de la emisión
+
+#### Configuración de la emisión (`app.facturacion`)
+
+| Propiedad | Variable de entorno | Default | Descripción |
+|---|---|---|---|
+| `emision-cron` | `APP_FACTURACION_EMISION_CRON` | `0 0 2 * * *` | Cron de la emisión nocturna; coordinar con la ventana de backup/DDL. |
+| `dias-atras` | `APP_FACTURACION_DIAS_ATRAS` | `90` | Días hacia atrás de pagos sin factura a revisar. |
+| `dias-adelante` | `APP_FACTURACION_DIAS_ADELANTE` | `2` | Días hacia adelante incluidos en la ventana. |
+| `lote-size` | `APP_FACTURACION_LOTE_SIZE` | `50` | Facturas por request al alta masiva de core (máximo 500 en core). |
 
 ## 🛠️ Desarrollo
 

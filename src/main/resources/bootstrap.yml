@@ -2,6 +2,14 @@ app:
   port: ${APP_PORT:8097}
   logging: DEBUG
   testing: false
+  facturacion:
+    # Cron de la emisión nocturna. Coordinar con la ventana de backup/DDL de MySQL.
+    emision-cron: ${APP_FACTURACION_EMISION_CRON:0 0 2 * * *}
+    # Ventana de pagos a revisar: [hoy - dias-atras, hoy + dias-adelante).
+    dias-atras: ${APP_FACTURACION_DIAS_ATRAS:90}
+    dias-adelante: ${APP_FACTURACION_DIAS_ADELANTE:2}
+    # Facturas acumuladas por request al alta masiva de core (máximo 500 en core).
+    lote-size: ${APP_FACTURACION_LOTE_SIZE:50}
   consul:
     host: consul-service
     port: 8500

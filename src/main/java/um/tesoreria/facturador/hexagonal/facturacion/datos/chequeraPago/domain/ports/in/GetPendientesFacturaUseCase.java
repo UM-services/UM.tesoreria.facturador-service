@@ -9,4 +9,6 @@ public interface GetPendientesFacturaUseCase {
 
     List<ChequeraPago> getPendientes(OffsetDateTime fechaPago);
 
+    List<ChequeraPago> getPendientes(OffsetDateTime fechaDesde, OffsetDateTime fechaHasta);
+
 }

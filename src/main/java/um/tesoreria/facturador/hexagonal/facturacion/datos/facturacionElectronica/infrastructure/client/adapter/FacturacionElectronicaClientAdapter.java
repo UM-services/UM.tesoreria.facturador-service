@@ -50,6 +50,11 @@ public class FacturacionElectronicaClientAdapter implements FacturacionElectroni
     }
 
     @Override
+    public boolean existsByChequeraPagoId(Long chequeraPagoId) {
+        return Boolean.TRUE.equals(facturacionElectronicaClient.existsByChequeraPagoId(chequeraPagoId));
+    }
+
+    @Override
     public FacturacionElectronica registrar(FacturacionElectronica facturacionElectronica) {
         var request = facturacionElectronicaMapper.toDto(facturacionElectronica);
         log.debug("before add FacturacionElectronica");
@@ -58,6 +63,19 @@ public class FacturacionElectronicaClientAdapter implements FacturacionElectroni
         log.debug("after add FacturacionElectronica");
         log.debug("FacturacionElectronica -> {}", response == null ? null : response.jsonify());
         return facturacionElectronicaMapper.toDomain(response);
+    }
+
+    @Override
+    public List<FacturacionElectronica> registrarLote(List<FacturacionElectronica> facturaciones) {
+        var request = facturaciones.stream()
+                .map(facturacionElectronicaMapper::toDto)
+                .toList();
+        log.debug("before addLote FacturacionElectronica: {} facturas", request.size());
+        var response = facturacionElectronicaClient.addLote(request);
+        log.debug("after addLote FacturacionElectronica: {} facturas", response == null ? 0 : response.size());
+        return response == null ? List.of() : response.stream()
+                .map(facturacionElectronicaMapper::toDomain)
+                .toList();
     }
 
 }

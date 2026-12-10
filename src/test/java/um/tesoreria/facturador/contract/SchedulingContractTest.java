@@ -35,8 +35,11 @@ class SchedulingContractTest {
     }
 
     @Test
-    void mantieneLosDosCronOriginales() {
-        assertThat(cron(EmisionScheduler.class, "facturaPendientesScheduled")).isEqualTo("0 0 2 * * *");
+    void mantieneLosCronConLaEmisionConfigurableSinDeploy() {
+        // La emisión conserva 02:00 como default, pero se puede mover por variable de entorno
+        // para no chocar con la ventana de backup/DDL de MySQL.
+        assertThat(cron(EmisionScheduler.class, "facturaPendientesScheduled"))
+                .isEqualTo("${app.facturacion.emision-cron:0 0 2 * * *}");
         assertThat(cron(EnvioScheduler.class, "sendFacturasPendientesScheduled")).isEqualTo("0 */5 * * * *");
     }
 
