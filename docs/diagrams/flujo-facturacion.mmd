@@ -4,17 +4,20 @@ sequenceDiagram
     participant EC as EmisionController
     participant ES as EmisionService
     participant FP as FacturarPagoUseCaseImpl
+    participant FPD as FacturarPendientesUseCaseImpl
+    participant SCH as EmisionScheduler
     participant FE as FacturacionElectronicaService
     participant CP as ChequeraPagoService
     participant CU as ChequeraCuotaService
     participant CO as ComprobanteService
     participant AF as FacturacionAfipService
+    participant CORE as Tesoreria Core API
 
     C->>+EC: GET /api/tesoreria/facturador/facturaOne/{chequeraPagoId}
     EC->>+ES: facturaOne(chequeraPagoId)
     ES->>+FP: facturarPago(chequeraPagoId)
-    FP->>+FE: getByChequeraPagoId(chequeraPagoId)
-    FE-->>-FP: Sin facturación previa
+    FP->>+FE: existsByChequeraPagoId(chequeraPagoId)
+    FE-->>-FP: false (sin facturación previa)
     FP->>+CP: getById(chequeraPagoId)
     CP-->>-FP: ChequeraPago
     FP->>FP: facturarCuota(chequeraPago)
@@ -24,8 +27,6 @@ sequenceDiagram
     end
     FP->>+CO: getById(14)
     CO-->>-FP: Comprobante
-    FP->>+AF: test()
-    AF-->>-FP: Estado del servicio
     FP->>+AF: facturar(SolicitudFacturacionAfip)
     AF-->>-FP: RespuestaFacturacionAfip con CAE
     FP->>+FE: registrar(FacturacionElectronica)
@@ -33,3 +34,33 @@ sequenceDiagram
     FP-->>-ES: "Facturado Ok" o "Facturado NO"
     ES-->>-EC: Resultado
     EC-->>-C: 200 OK
+
+    Note over ES,CORE: Emisión masiva programada (cron configurable)
+    SCH->>+ES: facturaPendientes()
+    ES->>+FPD: facturarPendientes()
+    FPD->>FPD: ejecutando.compareAndSet(false, true)
+    FPD->>+CP: getPendientes(desde, hasta)
+    CP->>+CORE: POST /pendientesFactura/rango
+    CORE-->>-CP: Pagos pendientes
+    CP-->>-FPD: Pagos pendientes
+    FPD->>+CO: getById(14)
+    CO-->>-FPD: Comprobante
+    loop Por cada pago pendiente
+        FPD->>FPD: emitir(pago, comprobante, chequeras)
+        FPD->>+AF: facturar(SolicitudFacturacionAfip)
+        AF-->>-FPD: CAE autorizado
+        FPD->>FPD: acumular en lote hasta loteSize
+    end
+    FPD->>+FE: registrarLote(facturas)
+    FE->>+CORE: POST /facturacionElectronica/lote
+    CORE-->>-FE: Facturas registradas
+    FE-->>-FPD: Cantidad registrada
+    alt Falla el registro del lote
+        loop Reintento factura por factura
+            FPD->>+FE: registrar(factura)
+            FE-->>-FPD: Factura registrada o CAE logueado
+        end
+    end
+    FPD->>FPD: ejecutando.set(false)
+    FPD-->>-ES: "Fin proceso" o "Proceso en curso"
+    ES-->>-SCH: Resultado

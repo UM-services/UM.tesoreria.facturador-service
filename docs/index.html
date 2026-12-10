@@ -47,6 +47,15 @@
     </script>
     <script src="data.js"></script>
     <script>
+        // Escapa el contenido .mmd antes de inyectarlo con innerHTML para que el
+        // navegador no interprete etiquetas como <<interface>> o <b> y corrompa el diagrama.
+        function escapeMermaid(text) {
+            return text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
         // --- Dependency Tree ---
         fetch('dependency-tree.txt')
             .then(response => response.text())
@@ -72,7 +81,7 @@
             .then(response => response.text())
             .then(data => {
                 const architectureContainer = document.getElementById('architecture');
-                architectureContainer.innerHTML = '<h2>🏛️ Arquitectura General del Servicio</h2><div class="mermaid">' + data + '</div>';
+                architectureContainer.innerHTML = '<h2>🏛️ Arquitectura General del Servicio</h2><div class="mermaid">' + escapeMermaid(data) + '</div>';
                 mermaid.init(undefined, architectureContainer.querySelector('.mermaid'));
             });
 
@@ -81,7 +90,7 @@
             .then(response => response.text())
             .then(data => {
                 const sequenceContainer = document.getElementById('sequence-diagram');
-                sequenceContainer.innerHTML = '<h2>🔄 Diagrama de Secuencia: Flujo de Facturación</h2><div class="mermaid">' + data + '</div>';
+                sequenceContainer.innerHTML = '<h2>🔄 Diagrama de Secuencia: Flujo de Facturación</h2><div class="mermaid">' + escapeMermaid(data) + '</div>';
                 mermaid.init(undefined, sequenceContainer.querySelector('.mermaid'));
             });
 
@@ -90,7 +99,7 @@
             .then(response => response.text())
             .then(data => {
                 const erdContainer = document.getElementById('erd-diagram');
-                erdContainer.innerHTML = '<h2>🗃️ Diagrama de Entidad-Relación (Simplificado)</h2><div class="mermaid">' + data + '</div>';
+                erdContainer.innerHTML = '<h2>🗃️ Diagrama de Entidad-Relación (Simplificado)</h2><div class="mermaid">' + escapeMermaid(data) + '</div>';
                 mermaid.init(undefined, erdContainer.querySelector('.mermaid'));
             });
 
@@ -99,7 +108,7 @@
             .then(response => response.text())
             .then(data => {
                 const deploymentContainer = document.getElementById('deployment-diagram');
-                deploymentContainer.innerHTML = '<h2>🚀 Diagrama de Despliegue</h2><div class="mermaid">' + data + '</div>';
+                deploymentContainer.innerHTML = '<h2>🚀 Diagrama de Despliegue</h2><div class="mermaid">' + escapeMermaid(data) + '</div>';
                 mermaid.init(undefined, deploymentContainer.querySelector('.mermaid'));
             });
 

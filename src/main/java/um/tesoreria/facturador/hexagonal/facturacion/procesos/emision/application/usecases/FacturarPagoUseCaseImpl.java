@@ -20,12 +20,12 @@ public class FacturarPagoUseCaseImpl implements FacturarPagoUseCase {
     @Override
     public String facturarPago(Long chequeraPagoId) {
         log.debug("Processing FacturarPagoUseCaseImpl.facturarPago");
-        try {
-            var facturacionElectronica = facturacionElectronicaService.getByChequeraPagoId(chequeraPagoId);
-            log.debug("FacturacionElectronica -> {}", facturacionElectronica);
+
+        // Chequeo de idempotencia explícito: un error de core/red ya no se interpreta como
+        // "no facturado" y no se vuelve a emitir un CAE para el mismo pago.
+        if (facturacionElectronicaService.existsByChequeraPagoId(chequeraPagoId)) {
+            log.debug("FacturacionElectronica -> factura previa");
             return "ERROR: Facturación previa";
-        } catch (Exception e) {
-            log.debug("Facturacion pendiente");
         }
 
         var chequeraPago = chequeraPagoService.getById(chequeraPagoId);

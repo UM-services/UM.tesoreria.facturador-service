@@ -6,4 +6,6 @@ public interface GetFacturacionElectronicaByPagoUseCase {
 
     FacturacionElectronica getByChequeraPagoId(Long chequeraPagoId);
 
+    boolean existsByChequeraPagoId(Long chequeraPagoId);
+
 }

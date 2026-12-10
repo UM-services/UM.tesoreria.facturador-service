@@ -19,4 +19,9 @@ public class GetFacturacionElectronicaByPagoUseCaseImpl implements GetFacturacio
                 .orElseThrow(FacturacionElectronicaException::new);
     }
 
+    @Override
+    public boolean existsByChequeraPagoId(Long chequeraPagoId) {
+        return facturacionElectronicaRepository.existsByChequeraPagoId(chequeraPagoId);
+    }
+
 }

@@ -13,7 +13,11 @@ public class EmisionScheduler {
 
     private final EmisionService emisionService;
 
-    @Scheduled(cron = "0 0 2 * * *")
+    /**
+     * Configurable sin deploy: el horario debe coordinarse con la ventana de backup/DDL de
+     * la base (02:00–06:00 ART), que es cuando aparece el metadata lock de auditoría.
+     */
+    @Scheduled(cron = "${app.facturacion.emision-cron:0 0 2 * * *}")
     public void facturaPendientesScheduled() {
         emisionService.facturaPendientes();
     }
