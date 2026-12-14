@@ -4,11 +4,11 @@
 
 #### Lenguajes y Plataformas
 ![Java](https://img.shields.io/badge/Java-25-red?style=for-the-badge&logo=openjdk)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1.2-green?style=for-the-badge&logo=spring-boot)
-![Spring Cloud](https://img.shields.io/badge/Spring_Cloud-2025.1.4-green?style=for-the-badge&logo=spring-cloud)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2.0-green?style=for-the-badge&logo=spring-boot)
+![Spring Cloud](https://img.shields.io/badge/Spring_Cloud-2026.0.0-green?style=for-the-badge&logo=spring-cloud)
 
 #### Bases de Datos y Caché
-![Caffeine](https://img.shields.io/badge/Caffeine_Cache-3.2.4-blue?style=for-the-badge)
+![Caffeine](https://img.shields.io/badge/Caffeine_Cache-3.3.1-blue?style=for-the-badge)
 
 #### Herramientas de Desarrollo
 ![Maven](https://img.shields.io/badge/Maven-3.9+-blue?style=for-the-badge&logo=apache-maven)
@@ -16,14 +16,15 @@
 ![SonarCloud](https://img.shields.io/badge/SonarCloud-latest-blue?style=for-the-badge&logo=sonarcloud)
 
 #### Frameworks y Librerías
-![Spring WebFlux](https://img.shields.io/badge/Spring_WebFlux-4.1.x-green?style=for-the-badge&logo=spring)
-![Spring Actuator](https://img.shields.io/badge/Spring_Actuator-4.1.x-green?style=for-the-badge&logo=spring)
+![Spring WebFlux](https://img.shields.io/badge/Spring_WebFlux-7.1.x-green?style=for-the-badge&logo=spring)
+![Spring Actuator](https://img.shields.io/badge/Spring_Actuator-4.2.x-green?style=for-the-badge&logo=spring)
+![Jackson](https://img.shields.io/badge/Jackson-3.1.8?style=for-the-badge)
 ![Lombok](https://img.shields.io/badge/Lombok-1.18.48-pink?style=for-the-badge)
 ![OpenFeign](https://img.shields.io/badge/OpenFeign-declarative_clients-green?style=for-the-badge)
 ![Consul](https://img.shields.io/badge/Consul-service_discovery-F24C53?style=for-the-badge&logo=consul)
 
 #### Documentación y API
-![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1.1-blue?style=for-the-badge&logo=openapi)
+![OpenAPI](https://img.shields.io/badge/OpenAPI-3.3.0-blue?style=for-the-badge&logo=openapi)
 
 ### Estado del Pipeline
 [![UM.tesoreria.facturador-service CI](https://github.com/UM-services/UM.tesoreria.facturador-service/actions/workflows/maven.yml/badge.svg)](https://github.com/UM-services/UM.tesoreria.facturador-service/actions/workflows/maven.yml)
@@ -65,12 +66,12 @@ bajo `um.tesoreria.facturador.hexagonal.facturacion`:
 
 ### Backend
 - Java 25
-- Spring Boot 4.1.2
-- Spring Cloud 2025.1.4
+- Spring Boot 4.2.0
+- Spring Cloud 2026.0.0
 - Maven 3.9+
 
 ### Herramientas y Utilidades
-- SpringDoc OpenAPI 3.1.1
+- SpringDoc OpenAPI 3.3.0
 - Spring AOP
 - Spring Validation
 - Feign Client para comunicación síncrona
