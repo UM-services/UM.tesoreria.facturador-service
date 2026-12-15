@@ -7,6 +7,19 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-14
+
+### Changed
+- chore(deps): actualización del parent Spring Boot de 4.1.2 a 4.2.0 y de Spring Cloud de 2025.1.4 a 2026.0.0, que gestionan Spring Framework 7.1.0, Jackson 3.1.8 y Caffeine 3.3.1.
+- chore(deps): `springdoc-openapi-starter-webmvc-ui` de 3.1.1 a 3.3.0 y `jacoco-maven-plugin` de 0.8.15 a 0.8.16.
+- chore(deps): se eliminan los overrides de `dependencyManagement` de `commons-lang3` 3.21.0 y `commons-fileupload` 1.6.0, sin uso en el código del servicio.
+- refactor(json): `Jsonifier` migra de Jackson 2 (`com.fasterxml.jackson.databind`) a Jackson 3 (`tools.jackson.databind`), captura `JacksonException` y desactiva `FAIL_ON_NULL_FOR_PRIMITIVES` para conservar el comportamiento de serialización previo. Los tests de contrato `FeignClientsContractTest` y `WireFormatContractTest` usan el mismo `ObjectMapper`.
+
+### Fuente
+- Basado en `git diff HEAD` en `pom.xml`, `Jsonifier.java`, `FeignClientsContractTest.java` y `WireFormatContractTest.java`.
+- Versiones gestionadas (Spring Framework, Jackson, Caffeine) verificadas en `spring-boot-dependencies-4.2.0.pom`.
+- Fecha de release tomada de la fecha del entorno de trabajo.
+
 ## [0.6.0] - 2026-12-10
 
 ### Added
