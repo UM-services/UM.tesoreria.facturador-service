@@ -7,6 +7,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import um.tesoreria.facturador.hexagonal.facturacion.gateways.afip.domain.model.RespuestaConsultaAfip;
+import um.tesoreria.facturador.hexagonal.facturacion.gateways.afip.domain.model.RespuestaFacturacionAfip;
+import um.tesoreria.facturador.hexagonal.facturacion.gateways.afip.domain.model.SolicitudFacturacionAfip;
 import um.tesoreria.facturador.hexagonal.facturacion.procesos.emision.application.service.EmisionService;
 import um.tesoreria.facturador.hexagonal.facturacion.procesos.emision.infrastructure.web.controller.EmisionController;
 import um.tesoreria.facturador.hexagonal.facturacion.procesos.envio.application.service.EnvioService;
@@ -63,9 +66,10 @@ class FacturadorHttpContractTest {
 
         assertThat(rutas).containsEntry("facturaPendientes", "/facturaPendientes")
                 .containsEntry("facturaOne", "/facturaOne/{chequeraPagoId}")
+                .containsEntry("consultar", "/consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}")
                 .containsEntry("sendOneByChequeraPagoId", "/sendOne/pago/{chequeraPagoId}")
                 .containsEntry("sendOneByFacturacionElectronicaId", "/sendOne/recibo/{facturacionElectronicaId}");
-        assertThat(rutas).hasSize(4);
+        assertThat(rutas).hasSize(5);
     }
 
     @Test
@@ -90,6 +94,53 @@ class FacturadorHttpContractTest {
                 .andExpect(content().string("Facturado Ok"));
 
         verify(emisionService).facturaOne(17L);
+    }
+
+    @Test
+    void emitirDevuelveLaRespuestaNormalizadaDeAfip() throws Exception {
+        when(emisionService.emitir(org.mockito.ArgumentMatchers.any(SolicitudFacturacionAfip.class)))
+                .thenReturn(RespuestaFacturacionAfip.builder()
+                        .resultado("A")
+                        .cae("75123456789012")
+                        .vencimientoCae("20261231")
+                        .numeroComprobante(77L)
+                        .build());
+
+        mockMvc.perform(post(BASE + "/emitir")
+                        .contentType("application/json")
+                        .content("""
+                                {"tipo_documento":96,"documento":"49787865","tipo_afip":15,
+                                 "punto_venta":5,"total":216770.00,"neto":216770.00,"id_condicion_iva":5}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(content().json("""
+                        {"resultado":"A","cae":"75123456789012","vencimiento_cae":"20261231","numero_comprobante":77}
+                        """, true));
+    }
+
+    @Test
+    void consultarDevuelveLosDatosNormalizados() throws Exception {
+        when(emisionService.consultar(15, 5, 77L))
+                .thenReturn(RespuestaConsultaAfip.builder()
+                        .encontrado(true)
+                        .mensaje("Comprobante encontrado.")
+                        .numeroComprobante(77L)
+                        .cae("75123456789012")
+                        .vencimientoCae("20261231")
+                        .resultado("A")
+                        .importe(new java.math.BigDecimal("216770.00"))
+                        .documento("49787865")
+                        .build());
+
+        mockMvc.perform(get(BASE + "/consultar/15/5/77"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(content().json("""
+                        {"encontrado":true,"mensaje":"Comprobante encontrado.","numeroComprobante":77,
+                         "cae":"75123456789012","vencimientoCae":"20261231","resultado":"A",
+                         "importe":216770.00,"documento":"49787865"}
+                        """, true));
     }
 
     @Test
