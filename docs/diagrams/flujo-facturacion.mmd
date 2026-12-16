@@ -5,7 +5,6 @@ sequenceDiagram
     participant ES as EmisionService
     participant FP as FacturarPagoUseCaseImpl
     participant FPD as FacturarPendientesUseCaseImpl
-    participant SCH as EmisionScheduler
     participant FE as FacturacionElectronicaService
     participant CP as ChequeraPagoService
     participant CU as ChequeraCuotaService
@@ -35,8 +34,9 @@ sequenceDiagram
     ES-->>-EC: Resultado
     EC-->>-C: 200 OK
 
-    Note over ES,CORE: Emisión masiva programada (cron configurable)
-    SCH->>+ES: facturaPendientes()
+    Note over EC,CORE: Emisión masiva (endpoint legacy GET /facturaPendientes)
+    C->>+EC: GET /api/tesoreria/facturador/facturaPendientes
+    EC->>+ES: facturaPendientes()
     ES->>+FPD: facturarPendientes()
     FPD->>FPD: ejecutando.compareAndSet(false, true)
     FPD->>+CP: getPendientes(desde, hasta)
@@ -63,4 +63,21 @@ sequenceDiagram
     end
     FPD->>FPD: ejecutando.set(false)
     FPD-->>-ES: "Fin proceso" o "Proceso en curso"
-    ES-->>-SCH: Resultado
+    ES-->>-EC: Resultado
+    EC-->>-C: 200 OK
+
+    Note over EC,AF: Emisión individual (POST /emitir)
+    C->>+EC: POST /api/tesoreria/facturador/emitir
+    EC->>+ES: emitir(SolicitudFacturacionAfip)
+    ES->>+AF: facturar(SolicitudFacturacionAfip)
+    AF-->>-ES: RespuestaFacturacionAfip
+    ES-->>-EC: RespuestaFacturacionAfip
+    EC-->>-C: 200 OK EmitirFacturaResponseDto
+
+    Note over EC,AF: Consulta de comprobante (GET /consultar)
+    C->>+EC: GET /api/tesoreria/facturador/consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}
+    EC->>+ES: consultar(tipoAfip, puntoVenta, numeroComprobante)
+    ES->>+AF: consultar(tipoAfip, puntoVenta, numeroComprobante)
+    AF-->>-ES: RespuestaConsultaAfip
+    ES-->>-EC: RespuestaConsultaAfip
+    EC-->>-C: 200 OK ConsultarFacturaResponseDto
