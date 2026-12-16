@@ -7,6 +7,26 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-16
+
+### Added
+- feat(emision): nuevo endpoint `POST /api/tesoreria/facturador/emitir` que recibe `EmitirFacturaRequestDto` (`tipo_documento`, `documento`, `tipo_afip`, `punto_venta`, `total`, `neto`, `id_condicion_iva`) y devuelve `EmitirFacturaResponseDto` (`resultado`, `cae`, `vencimiento_cae`, `numero_comprobante`, `mensaje`) tras emitir la factura en AFIP.
+- feat(consulta): nuevo endpoint `GET /api/tesoreria/facturador/consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}` que consulta un comprobante en AFIP y normaliza la respuesta en `ConsultarFacturaResponseDto` (`encontrado`, `mensaje`, `numeroComprobante`, `cae`, `vencimientoCae`, `resultado`, `importe`, `documento`), tomando el número de `cbte_nro`, `cbt_desde` o `cbt_hasta` y el importe de `imp_total`.
+- feat(emision): ambos endpoints traducen fallos a códigos HTTP: `504` ante timeout de socket, `503` ante error de conexión o host desconocido, `400` ante `FeignException` 4xx y `502` para el resto de los errores.
+
+### Changed
+- refactor(emision): `EmisionService` expone `emitir` y `consultar` delegando en `FacturacionAfipService`; se agrega el puerto `ConsultarAfipUseCase` con su implementación `ConsultarAfipUseCaseImpl` sobre `FacturacionAfipRepository.consultar`.
+- feat(afip): `FacturacionAfipClient` incorpora `GET /consulta_comprobante?tipo_cbte=...&punto_vta=...&cbte_nro=...` y `FacturacionAfipMapper` traduce `ConsultaAfipResponse` al modelo de dominio `RespuestaConsultaAfip`.
+- chore(ci): `actions/upload-pages-artifact` se actualiza de `v3` a `v5` en `generate-docs.yml`.
+- test(contract): los contratos HTTP, Feign y de scheduling cubren los nuevos endpoints y verifican la ausencia de `EmisionScheduler`.
+
+### Removed
+- refactor(emision): se elimina `EmisionScheduler`; la emisión automática nocturna deja de ejecutarse en este servicio. Los endpoints legacy `/facturaPendientes` y `/facturaOne` se conservan temporalmente.
+
+### Fuente
+- Basado en `git diff HEAD` en `src/main/java`, `src/test/java` y `.github/workflows/generate-docs.yml`; versión anterior tomada de `pom.xml` (`0.6.1`).
+- Fecha de release tomada de la fecha del entorno de trabajo.
+
 ## [0.6.1] - 2026-12-14
 
 ### Changed

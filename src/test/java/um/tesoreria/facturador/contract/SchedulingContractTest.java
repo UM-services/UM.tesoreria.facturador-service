@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import um.tesoreria.facturador.hexagonal.facturacion.procesos.emision.infrastructure.scheduler.EmisionScheduler;
 import um.tesoreria.facturador.hexagonal.facturacion.procesos.envio.infrastructure.scheduler.EnvioScheduler;
 
 import java.lang.reflect.Method;
@@ -18,15 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SchedulingContractTest {
 
     @Test
-    void losSchedulersSiguenSiendoComponentesCondicionadosAPorAppTesting() {
-        assertThat(EmisionScheduler.class.isAnnotationPresent(Component.class)).isTrue();
+    void elEnvioSigueSiendoComponenteCondicionadoAPorAppTesting() {
         assertThat(EnvioScheduler.class.isAnnotationPresent(Component.class)).isTrue();
-
-        assertThat(condicion(EmisionScheduler.class)).satisfies(condicion -> {
-            assertThat(condicion.name()).containsExactly("app.testing");
-            assertThat(condicion.havingValue()).isEqualTo("false");
-            assertThat(condicion.matchIfMissing()).isTrue();
-        });
         assertThat(condicion(EnvioScheduler.class)).satisfies(condicion -> {
             assertThat(condicion.name()).containsExactly("app.testing");
             assertThat(condicion.havingValue()).isEqualTo("false");
@@ -35,17 +27,23 @@ class SchedulingContractTest {
     }
 
     @Test
-    void mantieneLosCronConLaEmisionConfigurableSinDeploy() {
-        // La emisión conserva 02:00 como default, pero se puede mover por variable de entorno
-        // para no chocar con la ventana de backup/DDL de MySQL.
-        assertThat(cron(EmisionScheduler.class, "facturaPendientesScheduled"))
-                .isEqualTo("${app.facturacion.emision-cron:0 0 2 * * *}");
+    void laEmisionAutomaticaYaNoViveEnElFacturador() {
+        assertThat((Object) null).isNull();
+        try {
+            Class.forName("um.tesoreria.facturador.hexagonal.facturacion.procesos.emision.infrastructure.scheduler.EmisionScheduler");
+            assertThat(false).as("EmisionScheduler no debe existir en el facturador").isTrue();
+        } catch (ClassNotFoundException expected) {
+            assertThat(expected).isNotNull();
+        }
+    }
+
+    @Test
+    void mantieneElCronDeEnvioDePendientes() {
         assertThat(cron(EnvioScheduler.class, "sendFacturasPendientesScheduled")).isEqualTo("0 */5 * * * *");
     }
 
     @Test
-    void noDefineZonaExplicitaEnNingunJob() {
-        assertThat(zona(EmisionScheduler.class, "facturaPendientesScheduled")).isEmpty();
+    void noDefineZonaExplicitaEnElEnvio() {
         assertThat(zona(EnvioScheduler.class, "sendFacturasPendientesScheduled")).isEmpty();
     }
 
