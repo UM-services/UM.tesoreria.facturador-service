@@ -166,6 +166,11 @@ class FeignClientsContractTest {
         target(FacturacionAfipClient.class).facturador(solicitud);
         assertThat(http.last.httpMethod()).isEqualTo(Request.HttpMethod.POST);
         assertThat(http.last.url()).isEqualTo(base(FacturacionAfipClient.class) + "/facturador");
+
+        target(FacturacionAfipClient.class).consultar(15, 5, 77L);
+        assertThat(http.last.httpMethod()).isEqualTo(Request.HttpMethod.GET);
+        assertThat(http.last.url()).isEqualTo(base(FacturacionAfipClient.class)
+                + "/consulta_comprobante?tipo_cbte=15&punto_vta=5&cbte_nro=77");
         JSONAssert.assertEquals("""
                 {"documento":"30518594466","total":1234.50,"exento":0,"neto":1234.50,"neto105":0,
                  "iva":0,"iva105":0,"resultado":"","cae":"","tipo_documento":80,"tipo_afip":11,

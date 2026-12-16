@@ -3,14 +3,13 @@ graph TD
         cliente["Cliente API"]
         emision_controller["EmisionController"]
         envio_controller["EnvioController"]
-        emision_scheduler["EmisionScheduler"]
         envio_scheduler["EnvioScheduler"]
     end
 
     subgraph Aplicacion["Aplicación - procesos"]
         emision_service["EmisionService"]
         envio_service["EnvioService"]
-        casos_uso["Casos de uso: facturar / enviar"]
+        casos_uso["Casos de uso: facturar / consultar / enviar"]
     end
 
     subgraph Dominio["Dominio"]
@@ -37,7 +36,6 @@ graph TD
 
     cliente --> emision_controller
     cliente --> envio_controller
-    emision_scheduler --> emision_service
     envio_scheduler --> envio_service
     emision_controller --> emision_service
     envio_controller --> envio_service
