@@ -2,25 +2,25 @@ graph TD
     subgraph Entradas["Adaptadores de entrada"]
         cliente["Cliente API"]
         emision_controller["EmisionController"]
-        envio_controller["EnvioController"]
-        envio_scheduler["EnvioScheduler"]
+        envio_worker["EnvioFacturacionWorker"]
     end
 
     subgraph Aplicacion["Aplicación - procesos"]
         emision_service["EmisionService"]
-        envio_service["EnvioService"]
-        casos_uso["Casos de uso: facturar / consultar / enviar"]
+        casos_uso["Casos de uso de emisión: facturar / consultar"]
+        despachar_envios["DespacharEnviosUseCaseImpl + LimitadorTasa"]
     end
 
     subgraph Dominio["Dominio"]
         modelos["Modelos de dominio"]
         puertos_in["Puertos in"]
         puertos_out["Puertos out"]
+        envio_out["Puertos out de envío"]
     end
 
     subgraph Datos["Slices de datos y gateways"]
         slices["ChequeraCuota, ChequeraPago, Comprobante, FacturacionElectronica, ChequeraFacturacionElectronica"]
-        gateways["Gateways AFIP y Recibo"]
+        afip_gateway["Gateway AFIP"]
     end
 
     subgraph Salida["Adaptadores de salida"]
@@ -35,19 +35,18 @@ graph TD
     end
 
     cliente --> emision_controller
-    cliente --> envio_controller
-    envio_scheduler --> envio_service
     emision_controller --> emision_service
-    envio_controller --> envio_service
+    envio_worker --> despachar_envios
     emision_service --> casos_uso
-    envio_service --> casos_uso
     casos_uso --> puertos_in
     casos_uso --> slices
-    casos_uso --> gateways
+    casos_uso --> afip_gateway
+    despachar_envios --> envio_out
     puertos_in --> modelos
     slices --> puertos_out
-    gateways --> puertos_out
+    afip_gateway --> puertos_out
     puertos_out --> adapters
+    envio_out --> adapters
     adapters --> feign
     feign --> core
     feign --> afip

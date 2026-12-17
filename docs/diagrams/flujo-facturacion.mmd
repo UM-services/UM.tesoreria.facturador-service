@@ -11,6 +11,8 @@ sequenceDiagram
     participant CO as ComprobanteService
     participant AF as FacturacionAfipService
     participant CORE as Tesoreria Core API
+    participant W as EnvioFacturacionWorker
+    participant SE as tesoreria-sender-service
 
     C->>+EC: GET /api/tesoreria/facturador/facturaOne/{chequeraPagoId}
     EC->>+ES: facturaOne(chequeraPagoId)
@@ -81,3 +83,14 @@ sequenceDiagram
     AF-->>-ES: RespuestaConsultaAfip
     ES-->>-EC: RespuestaConsultaAfip
     EC-->>-C: 200 OK ConsultarFacturaResponseDto
+
+    Note over W,SE: Despacho de envíos (worker con fixedDelay configurable)
+    W->>+CORE: POST /api/tesoreria/core/chequera/facturacionElectronica/envio/reclamar (lote, leaseSegundos)
+    CORE-->>-W: Lote FIFO de envíos reclamados con leaseToken
+    loop Hasta la concurrencia configurada (por envío)
+        W->>W: LimitadorTasa.esperarTurno()
+        W->>+SE: POST /api/tesoreria/sender/recibo/enviar/{facturacionElectronicaId}
+        SE-->>-W: ResultadoEnvioReciboDto (estado, codigo, mensaje)
+        W->>+CORE: POST /api/tesoreria/core/chequera/facturacionElectronica/envio/{id}/resultado
+        CORE-->>-W: Resultado registrado (leaseToken, estado, error, proximoIntento)
+    end

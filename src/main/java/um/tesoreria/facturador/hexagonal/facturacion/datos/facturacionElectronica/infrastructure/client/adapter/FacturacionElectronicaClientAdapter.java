@@ -43,13 +43,6 @@ public class FacturacionElectronicaClientAdapter implements FacturacionElectroni
     }
 
     @Override
-    public List<FacturacionElectronica> findPendientes() {
-        return facturacionElectronicaClient.find3Pendientes().stream()
-                .map(facturacionElectronicaMapper::toDomain)
-                .toList();
-    }
-
-    @Override
     public boolean existsByChequeraPagoId(Long chequeraPagoId) {
         return Boolean.TRUE.equals(facturacionElectronicaClient.existsByChequeraPagoId(chequeraPagoId));
     }
