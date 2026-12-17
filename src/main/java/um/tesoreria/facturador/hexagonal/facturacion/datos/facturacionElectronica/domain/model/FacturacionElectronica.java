@@ -39,10 +39,4 @@ public class FacturacionElectronica {
     private OffsetDateTime fechaRecibo;
     private OffsetDateTime fechaVencimientoCae;
 
-    @Builder.Default
-    private Byte enviada = 0;
-
-    @Builder.Default
-    private Integer retries = 0;
-
 }

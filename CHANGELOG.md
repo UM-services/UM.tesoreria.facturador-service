@@ -7,6 +7,32 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-17
+
+### Added
+
+- **feat(envio)**: worker `EnvioFacturacionWorker` con `fixedDelay` configurable (`tesoreria.facturacion-electronica.envio.*`, defaults: 5 s, lote 50, concurrencia 4, máximo 120 envíos/minuto, lease 300 s, 8 intentos y backoff `1,5,15,60,360,720,1440` minutos).
+- **feat(envio)**: `DespacharEnviosUseCaseImpl` reclama lotes FIFO al core (`POST .../envio/reclamar`), envía de forma síncrona al sender (`POST /api/tesoreria/sender/recibo/enviar/{id}`) y registra el resultado con el `leaseToken`; distingue error transitorio (backoff), permanente y agotamiento de intentos (`REINTENTOS_AGOTADOS`); `LimitadorTasa` espacia los envíos.
+- **feat(envio)**: clientes Feign `EnvioFacturacionCoreClient` y `ReciboEnvioClient` con DTOs de reclamo/resultado.
+
+### Changed
+
+- **feat(config)**: nueva configuración `tesoreria.facturacion-electronica.envio` en `bootstrap.yml` con variables `APP_FACTURACION_ENVIO_*` para habilitar el worker, `worker-delay-ms`, `lote`, `concurrencia`, `max-por-minuto`, `lease-segundos`, `max-intentos` y lista de `backoff-minutos`.
+- **refactor(wire)**: `FacturacionElectronica` y su DTO/API dejan de exponer los campos `enviada` y `retries`; el estado de envío pasa a gestionarse en el core.
+
+### Removed
+
+- **refactor(envio)**: se eliminan `EnvioScheduler` (cron de 5 minutos con top 10 más nuevos), `EnvioService`, los use cases de envío por pago/recibo, `EnvioController` (endpoints `GET /api/tesoreria/facturador/sendOne/pago/{chequeraPagoId}` y `GET /api/tesoreria/facturador/sendOne/recibo/{facturacionElectronicaId}`) y el gateway legacy al sender; `FacturacionElectronica` deja de consultar `/facturacionElectronica/pendientes`.
+
+### Tests
+
+- `DespacharEnviosUseCaseImplTest` (éxito, permanente, backoff, agotamiento, excepción del sender, core caído, fallo al registrar); contratos HTTP/Feign/scheduling actualizados.
+
+### Fuente
+
+- Basado en `git diff HEAD` en `src/main/java`, `src/test/java`, `src/main/resources/bootstrap.yml` y `pom.xml`; versión anterior tomada de `pom.xml` (`0.7.0`).
+- Fecha de release tomada de la fecha del entorno de trabajo.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added

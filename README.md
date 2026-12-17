@@ -18,7 +18,7 @@
 [![UM.tesoreria.facturador-service CI](https://github.com/UM-services/UM.tesoreria.facturador-service/actions/workflows/maven.yml/badge.svg)](https://github.com/UM-services/UM.tesoreria.facturador-service/actions/workflows/maven.yml)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=UM-services_UM.tesoreria.facturador-service&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=UM-services_UM.tesoreria.facturador-service)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=UM-services_UM.tesoreria.facturador-service&metric=coverage)](https://sonarcloud.io/summary/new_code?id=UM-services_UM.tesoreria.facturador-service)
-[![GitHub Pages](https://github.com/UM-services/UM.tesoreria.facturador-service/actions/workflows/pages/pages-build-deployment/badge.svg)](https://github.com/UM-services/UM.tesoreria.facturador-service/actions/workflows/pages/pages-build-deployment)
+[![GitHub Pages](https://github.com/UM-services/UM.tesoreria.facturador-service/actions/workflows/pages/pages-build-deployment/badge.svg)](https://um-services.github.io/UM.tesoreria.facturador-service/)
 
 ## 📋 Descripción
 
@@ -29,7 +29,7 @@ Microservicio de facturación electrónica para UM Tesorería. Se encarga de:
 - Gestión de transacciones y estados de facturación
 - Caché de datos para optimización de rendimiento
 - Comunicación síncrona con tesoreria-sender-service
-- Envío programado de facturas pendientes
+- Despacho programado de envíos reclamados al core
 
 ## 🏗️ Arquitectura
 
@@ -37,15 +37,15 @@ El servicio sigue una arquitectura hexagonal (puertos y adaptadores) organizada 
 bajo `um.tesoreria.facturador.hexagonal.facturacion`:
 
 - **Datos** (`datos`): slices `chequeraCuota`, `chequeraFacturacionElectronica`, `chequeraPago`, `comprobante` y `facturacionElectronica`. Cada uno contiene modelo de dominio, puertos `in`/`out`, servicios de aplicación, casos de uso, adaptadores, DTOs de cliente y mappers.
-- **Gateways** (`gateways`): integraciones externas `afip` (facturación electrónica) y `recibo` (envío de recibos), con el mismo patrón de puertos y adaptadores.
-- **Procesos** (`procesos`): `emision` (facturación de cuotas y pendientes) y `envio` (envío de recibos y facturas pendientes). `emision` expone su controlador REST sin scheduler automático; `envio` mantiene su controlador REST y su scheduler.
+- **Gateways** (`gateways`): integración externa `afip` (facturación electrónica), con el mismo patrón de puertos y adaptadores.
+- **Procesos** (`procesos`): `emision` (facturación de cuotas y pendientes) y `envio` (despacho de envíos reclamados al core y envío al sender). `emision` expone su controlador REST sin scheduler automático; `envio` no expone controlador REST y utiliza el worker `EnvioFacturacionWorker`.
 - **Soporte** (`infrastructure.client.support`): `Jsonifier` y `Jsonifyable` para logging estructurado.
-- **Configuration**: configuración de Spring, OpenFeign y Consul.
+- **Configuration**: configuración de Spring, OpenFeign, Consul y propiedades de envío (`FacturacionEnvioProperties`).
 
 ### Flujo de Datos
-1. `EmisionController` o `EnvioController` reciben las peticiones HTTP; el `EnvioScheduler` dispara el envío de facturas pendientes de forma automática.
-2. El servicio de aplicación delega en los casos de uso del proceso.
-3. Los casos de uso obtienen datos a través de los slices de datos y de los gateways (AFIP y recibos).
+1. `EmisionController` recibe las peticiones HTTP de emisión y consulta; el `EnvioFacturacionWorker` dispara periódicamente el despacho de envíos.
+2. El servicio de aplicación o el caso de uso de despacho delega en los casos de uso del proceso.
+3. Los casos de uso obtienen datos a través de los slices de datos, del gateway AFIP y de los clientes de envío (`EnvioFacturacionCoreClient` y `ReciboEnvioClient`).
 4. Los adaptadores de salida traducen entre el modelo de dominio y los DTOs de los servicios externos.
 
 ## 🚀 Stack Tecnológico
@@ -77,8 +77,6 @@ bajo `um.tesoreria.facturador.hexagonal.facturacion`:
 - `GET /api/tesoreria/facturador/consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}`: Consulta un comprobante en AFIP y devuelve sus datos normalizados (`encontrado`, `mensaje`, `numeroComprobante`, `cae`, `vencimientoCae`, `resultado`, `importe`, `documento`).
 - `GET /api/tesoreria/facturador/facturaPendientes`: Procesa facturas pendientes (endpoint legacy conservado temporalmente)
 - `GET /api/tesoreria/facturador/facturaOne/{chequeraPagoId}`: Procesa una factura específica (endpoint legacy conservado temporalmente)
-- `GET /api/tesoreria/facturador/sendOne/pago/{chequeraPagoId}`: Envía recibo por ID de chequera
-- `GET /api/tesoreria/facturador/sendOne/recibo/{facturacionElectronicaId}`: Envía recibo por ID de factura
 
 ### Características Principales
 - Integración con Consul para registro de servicios
@@ -86,8 +84,8 @@ bajo `um.tesoreria.facturador.hexagonal.facturacion`:
 - Validación de datos con Spring Validation
 - Documentación automática con OpenAPI
 - Monitoreo con Spring Actuator
-- Comunicación síncrona con tesoreria-sender-service
-- Envío programado de facturas pendientes cada 5 minutos
+- Comunicación síncrona con tesoreria-sender-service mediante `POST /api/tesoreria/sender/recibo/enviar/{id}`
+- Worker de envío (`EnvioFacturacionWorker`) con `fixedDelay` configurable (5 segundos por defecto): reclama lotes FIFO al core con lease, despacha con concurrencia y límite de tasa, y registra resultado/backoff; distingue error transitorio, definitivo y `REINTENTOS_AGOTADOS`
 - Emisión automática nocturna eliminada del facturador (`EmisionScheduler` ya no existe); la emisión de pendientes se dispara por el endpoint legacy `/facturaPendientes`
 - Emisión masiva en lotes configurables (50 facturas por defecto) con alta masiva en core
 - Verificación de idempotencia previa a emitir (`/pago/{chequeraPagoId}/existe`) para no duplicar CAE
@@ -101,6 +99,19 @@ bajo `um.tesoreria.facturador.hexagonal.facturacion`:
 | `dias-atras` | `APP_FACTURACION_DIAS_ATRAS` | `90` | Días hacia atrás de pagos sin factura a revisar. |
 | `dias-adelante` | `APP_FACTURACION_DIAS_ADELANTE` | `2` | Días hacia adelante incluidos en la ventana. |
 | `lote-size` | `APP_FACTURACION_LOTE_SIZE` | `50` | Facturas por request al alta masiva de core (máximo 500 en core). |
+
+#### Configuración del envío (`tesoreria.facturacion-electronica.envio`)
+
+| Propiedad | Variable de entorno | Default | Descripción |
+|---|---|---|---|
+| `enabled` | `APP_FACTURACION_ENVIO_ENABLED` | `true` | Habilita el despacho de envíos. |
+| `worker-delay-ms` | `APP_FACTURACION_ENVIO_WORKER_DELAY_MS` | `5000` | `fixedDelay` del worker en milisegundos. |
+| `lote` | `APP_FACTURACION_ENVIO_LOTE` | `50` | Cantidad de envíos reclamados por lote al core. |
+| `concurrencia` | `APP_FACTURACION_ENVIO_CONCURRENCIA` | `4` | Hilos concurrentes de envío dentro del lote. |
+| `max-por-minuto` | `APP_FACTURACION_ENVIO_MAX_POR_MINUTO` | `120` | Ritmo máximo de envíos por minuto (`LimitadorTasa`). |
+| `lease-segundos` | `APP_FACTURACION_ENVIO_LEASE_SEGUNDOS` | `300` | Duración del lease solicitado al core al reclamar. |
+| `max-intentos` | `APP_FACTURACION_ENVIO_MAX_INTENTOS` | `8` | Intentos máximos antes de convertir un error transitorio en `ERROR_DEFINITIVO` (`REINTENTOS_AGOTADOS`). |
+| `backoff-minutos` | — | `[1, 5, 15, 60, 360, 720, 1440]` | Minutos de espera por intento para errores transitorios (configurado en `bootstrap.yml`). |
 
 ## 🛠️ Desarrollo
 

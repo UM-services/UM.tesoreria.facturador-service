@@ -51,3 +51,14 @@ management:
     web:
       exposure:
         include: health,scheduledtasks,env
+tesoreria:
+  facturacion-electronica:
+    envio:
+      enabled: ${APP_FACTURACION_ENVIO_ENABLED:true}
+      worker-delay-ms: ${APP_FACTURACION_ENVIO_WORKER_DELAY_MS:5000}
+      lote: ${APP_FACTURACION_ENVIO_LOTE:50}
+      concurrencia: ${APP_FACTURACION_ENVIO_CONCURRENCIA:4}
+      max-por-minuto: ${APP_FACTURACION_ENVIO_MAX_POR_MINUTO:120}
+      lease-segundos: ${APP_FACTURACION_ENVIO_LEASE_SEGUNDOS:300}
+      max-intentos: ${APP_FACTURACION_ENVIO_MAX_INTENTOS:8}
+      backoff-minutos: [1, 5, 15, 60, 360, 720, 1440]
