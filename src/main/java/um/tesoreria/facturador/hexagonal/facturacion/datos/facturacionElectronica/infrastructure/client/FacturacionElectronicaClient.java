@@ -17,9 +17,6 @@ public interface FacturacionElectronicaClient {
                                                       @PathVariable Integer tipoChequeraId,
                                                       @PathVariable Long chequeraSerieId);
 
-    @GetMapping("/pendientes")
-    List<FacturacionElectronicaDto> find3Pendientes();
-
     @GetMapping("/{facturacionElectronicaId}")
     FacturacionElectronicaDto findByFacturacionElectronicaId(@PathVariable Long facturacionElectronicaId);
 

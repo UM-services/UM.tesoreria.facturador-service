@@ -26,8 +26,6 @@ public class FacturacionElectronicaMapper {
         if (domain.getNumeroComprobante() != null) builder.numeroComprobante(domain.getNumeroComprobante());
         if (domain.getCondicionIva() != null) builder.condicionIva(domain.getCondicionIva());
         if (domain.getImporte() != null) builder.importe(domain.getImporte());
-        if (domain.getEnviada() != null) builder.enviada(domain.getEnviada());
-        if (domain.getRetries() != null) builder.retries(domain.getRetries());
 
         return builder.build();
     }
@@ -51,8 +49,6 @@ public class FacturacionElectronicaMapper {
         if (dto.getNumeroComprobante() != null) builder.numeroComprobante(dto.getNumeroComprobante());
         if (dto.getCondicionIva() != null) builder.condicionIva(dto.getCondicionIva());
         if (dto.getImporte() != null) builder.importe(dto.getImporte());
-        if (dto.getEnviada() != null) builder.enviada(dto.getEnviada());
-        if (dto.getRetries() != null) builder.retries(dto.getRetries());
 
         return builder.build();
     }
