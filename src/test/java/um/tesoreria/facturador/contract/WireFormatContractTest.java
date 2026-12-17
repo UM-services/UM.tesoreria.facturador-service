@@ -59,7 +59,7 @@ class WireFormatContractTest {
                 {"facturacionElectronicaId":null,"chequeraPagoId":1,"comprobanteId":null,
                  "numeroComprobante":0,"personaId":null,"tipoDocumento":null,"apellido":null,
                  "nombre":null,"cuit":null,"condicionIva":"","importe":0,"cae":null,
-                 "fechaRecibo":null,"fechaVencimientoCae":null,"enviada":0,"retries":0,
+                 "fechaRecibo":null,"fechaVencimientoCae":null,
                  "chequeraPago":null,"comprobante":null}
                 """, MAPPER.writeValueAsString(FacturacionElectronicaDto.builder().chequeraPagoId(1L).build()), true);
     }

@@ -12,14 +12,11 @@ import um.tesoreria.facturador.hexagonal.facturacion.gateways.afip.domain.model.
 import um.tesoreria.facturador.hexagonal.facturacion.gateways.afip.domain.model.SolicitudFacturacionAfip;
 import um.tesoreria.facturador.hexagonal.facturacion.procesos.emision.application.service.EmisionService;
 import um.tesoreria.facturador.hexagonal.facturacion.procesos.emision.infrastructure.web.controller.EmisionController;
-import um.tesoreria.facturador.hexagonal.facturacion.procesos.envio.application.service.EnvioService;
-import um.tesoreria.facturador.hexagonal.facturacion.procesos.envio.infrastructure.web.controller.EnvioController;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -30,46 +27,33 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Congela el contrato HTTP observable del facturador: rutas, verbos y el cuerpo
- * literal (String) de cada respuesta. Debe seguir verde sin cambios tras el refactor.
- */
+/** Contrato HTTP del facturador como gateway AFIP; el envío de recibos ya no vive acá. */
 class FacturadorHttpContractTest {
 
     private static final String BASE = "/api/tesoreria/facturador";
 
     private EmisionService emisionService;
-    private EnvioService envioService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         emisionService = mock(EmisionService.class);
-        envioService = mock(EnvioService.class);
-        mockMvc = MockMvcBuilders
-                .standaloneSetup(new EmisionController(emisionService), new EnvioController(envioService))
-                .build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new EmisionController(emisionService)).build();
     }
 
     @Test
-    void declaraLosMismosControladoresYLasMismasRutas() {
+    void declaraSoloElControladorDeEmisionConSusRutas() {
         assertThat(EmisionController.class.isAnnotationPresent(RestController.class)).isTrue();
-        assertThat(EnvioController.class.isAnnotationPresent(RestController.class)).isTrue();
         assertThat(EmisionController.class.getAnnotation(RequestMapping.class).value()).containsExactly(BASE);
-        assertThat(EnvioController.class.getAnnotation(RequestMapping.class).value()).containsExactly(BASE);
 
-        Map<String, String> rutas = Stream.of(
-                        rutasDeclaradas(EmisionController.class),
-                        rutasDeclaradas(EnvioController.class))
-                .flatMap(map -> map.entrySet().stream())
-                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
-
+        Map<String, String> rutas = Arrays.stream(EmisionController.class.getDeclaredMethods())
+                .filter(method -> method.isAnnotationPresent(GetMapping.class))
+                .collect(Collectors.toMap(Method::getName,
+                        method -> method.getAnnotation(GetMapping.class).value()[0]));
         assertThat(rutas).containsEntry("facturaPendientes", "/facturaPendientes")
                 .containsEntry("facturaOne", "/facturaOne/{chequeraPagoId}")
-                .containsEntry("consultar", "/consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}")
-                .containsEntry("sendOneByChequeraPagoId", "/sendOne/pago/{chequeraPagoId}")
-                .containsEntry("sendOneByFacturacionElectronicaId", "/sendOne/recibo/{facturacionElectronicaId}");
-        assertThat(rutas).hasSize(5);
+                .containsEntry("consultar", "/consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}");
+        assertThat(rutas).hasSize(3);
     }
 
     @Test
@@ -80,7 +64,6 @@ class FacturadorHttpContractTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/plain"))
                 .andExpect(content().string("Fin proceso"));
-
         verify(emisionService).facturaPendientes();
     }
 
@@ -92,7 +75,6 @@ class FacturadorHttpContractTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/plain"))
                 .andExpect(content().string("Facturado Ok"));
-
         verify(emisionService).facturaOne(17L);
     }
 
@@ -142,45 +124,4 @@ class FacturadorHttpContractTest {
                          "importe":216770.00,"documento":"49787865"}
                         """, true));
     }
-
-    @Test
-    void sendOnePorPagoDevuelveElCuerpoLiteralYPasaElId() throws Exception {
-        when(envioService.sendOneByChequeraPagoId(23L)).thenReturn("Facturación pendiente");
-
-        mockMvc.perform(get(BASE + "/sendOne/pago/23"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith("text/plain"))
-                .andExpect(content().string("Facturación pendiente"));
-
-        verify(envioService).sendOneByChequeraPagoId(23L);
-    }
-
-    @Test
-    void sendOnePorReciboDevuelveElCuerpoLiteralYPasaElId() throws Exception {
-        when(envioService.sendOneByFacturacionElectronicaId(29L)).thenReturn("Error de envío");
-
-        mockMvc.perform(get(BASE + "/sendOne/recibo/29"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith("text/plain"))
-                .andExpect(content().string("Error de envío"));
-
-        verify(envioService).sendOneByFacturacionElectronicaId(29L);
-    }
-
-    @Test
-    void losCuatroEndpointsSonSoloGet() throws Exception {
-        mockMvc.perform(post(BASE + "/facturaPendientes")).andExpect(status().isMethodNotAllowed());
-        mockMvc.perform(post(BASE + "/facturaOne/17")).andExpect(status().isMethodNotAllowed());
-        mockMvc.perform(post(BASE + "/sendOne/pago/23")).andExpect(status().isMethodNotAllowed());
-        mockMvc.perform(post(BASE + "/sendOne/recibo/29")).andExpect(status().isMethodNotAllowed());
-    }
-
-    private Map<String, String> rutasDeclaradas(Class<?> controller) {
-        return Arrays.stream(controller.getDeclaredMethods())
-                .filter(method -> method.isAnnotationPresent(GetMapping.class))
-                .collect(Collectors.toMap(
-                        Method::getName,
-                        method -> method.getAnnotation(GetMapping.class).value()[0]));
-    }
-
 }

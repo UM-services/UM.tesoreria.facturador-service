@@ -25,7 +25,10 @@ import um.tesoreria.facturador.hexagonal.facturacion.datos.facturacionElectronic
 import um.tesoreria.facturador.hexagonal.facturacion.datos.facturacionElectronica.infrastructure.client.dto.FacturacionElectronicaDto;
 import um.tesoreria.facturador.hexagonal.facturacion.gateways.afip.infrastructure.client.FacturacionAfipClient;
 import um.tesoreria.facturador.hexagonal.facturacion.gateways.afip.infrastructure.client.dto.FacturacionAfipDto;
-import um.tesoreria.facturador.hexagonal.facturacion.gateways.recibo.infrastructure.client.ReciboClient;
+import um.tesoreria.facturador.hexagonal.facturacion.procesos.envio.infrastructure.client.EnvioFacturacionCoreClient;
+import um.tesoreria.facturador.hexagonal.facturacion.procesos.envio.infrastructure.client.ReciboEnvioClient;
+import um.tesoreria.facturador.hexagonal.facturacion.procesos.envio.infrastructure.client.dto.ReclamarEnviosRequestDto;
+import um.tesoreria.facturador.hexagonal.facturacion.procesos.envio.infrastructure.client.dto.RegistrarResultadoEnvioRequestDto;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -70,8 +73,10 @@ class FeignClientsContractTest {
                 .isEqualTo("tesoreria-core-service/api/tesoreria/core/facturacionElectronica");
         assertThat(servicePath(FacturacionAfipClient.class))
                 .isEqualTo("pyafipws-service/api/afipws");
-        assertThat(servicePath(ReciboClient.class))
+        assertThat(servicePath(ReciboEnvioClient.class))
                 .isEqualTo("tesoreria-sender-service/api/tesoreria/sender/recibo");
+        assertThat(servicePath(EnvioFacturacionCoreClient.class))
+                .isEqualTo("tesoreria-core-service/api/tesoreria/core/chequera/facturacionElectronica/envio");
     }
 
     @Test
@@ -127,9 +132,6 @@ class FeignClientsContractTest {
     void facturacionElectronicaMantieneSusRutas() {
         target(FacturacionElectronicaClient.class).findAllByChequera(1, 2, 3L);
         assertThat(http.last.url()).isEqualTo(base(FacturacionElectronicaClient.class) + "/chequera/1/2/3");
-
-        target(FacturacionElectronicaClient.class).find3Pendientes();
-        assertThat(http.last.url()).isEqualTo(base(FacturacionElectronicaClient.class) + "/pendientes");
 
         target(FacturacionElectronicaClient.class).findByFacturacionElectronicaId(98L);
         assertThat(http.last.url()).isEqualTo(base(FacturacionElectronicaClient.class) + "/98");
@@ -209,15 +211,29 @@ class FeignClientsContractTest {
                  "apellido":"UNIVERSIDAD DE MENDOZA","nombre":"","cuit":"30518594466",
                  "condicionIva":"Responsable Inscripto","importe":1234.50,"cae":"75123456789012",
                  "fechaRecibo":"2026-10-20T00:00:00Z","fechaVencimientoCae":"2026-10-31T00:00:00Z",
-                 "enviada":0,"retries":0,"chequeraPago":null,"comprobante":null}
+                 "chequeraPago":null,"comprobante":null}
                 """, encoder.bodyJson(), true);
     }
 
     @Test
-    void reciboMantieneSuRuta() {
-        target(ReciboClient.class).send(98L);
-        assertThat(http.last.httpMethod()).isEqualTo(Request.HttpMethod.GET);
-        assertThat(http.last.url()).isEqualTo(base(ReciboClient.class) + "/send/98");
+    void envioMantieneLasRutasNuevasDeCoreYSender() {
+        target(EnvioFacturacionCoreClient.class).reclamar(
+                ReclamarEnviosRequestDto.builder().lote(50).leaseSegundos(300L).build());
+        assertThat(http.last.httpMethod()).isEqualTo(Request.HttpMethod.POST);
+        assertThat(http.last.url()).isEqualTo("http://tesoreria-core-service"
+                + "/api/tesoreria/core/chequera/facturacionElectronica/envio/reclamar");
+
+        target(EnvioFacturacionCoreClient.class).registrarResultado(98L,
+                RegistrarResultadoEnvioRequestDto.builder()
+                        .leaseToken("token").estado("ENVIADA").build());
+        assertThat(http.last.httpMethod()).isEqualTo(Request.HttpMethod.POST);
+        assertThat(http.last.url()).isEqualTo("http://tesoreria-core-service"
+                + "/api/tesoreria/core/chequera/facturacionElectronica/envio/98/resultado");
+
+        target(ReciboEnvioClient.class).enviar(98L);
+        assertThat(http.last.httpMethod()).isEqualTo(Request.HttpMethod.POST);
+        assertThat(http.last.url()).isEqualTo("http://tesoreria-sender-service"
+                + "/api/tesoreria/sender/recibo/enviar/98");
     }
 
     private <T> T target(Class<T> type) {

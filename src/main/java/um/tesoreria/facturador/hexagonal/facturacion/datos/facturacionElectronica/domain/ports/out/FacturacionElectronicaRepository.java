@@ -11,8 +11,6 @@ public interface FacturacionElectronicaRepository {
 
     Optional<FacturacionElectronica> findByFacturacionElectronicaId(Long facturacionElectronicaId);
 
-    List<FacturacionElectronica> findPendientes();
-
     boolean existsByChequeraPagoId(Long chequeraPagoId);
 
     FacturacionElectronica registrar(FacturacionElectronica facturacionElectronica);
