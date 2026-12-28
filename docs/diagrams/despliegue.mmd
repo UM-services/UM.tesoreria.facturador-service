@@ -1,4 +1,14 @@
 graph TD
+    subgraph CI["CI/CD (GitHub Actions)"]
+        build_job["Jobs de verificación / análisis<br/>mvn -B verify (surefire forkCount=2)"]
+        artifact["Artefacto JAR<br/>target/um.tesoreria.facturador-service.jar"]
+        image_job["Job build-image<br/>docker build runtime-only"]
+        registry["Docker Hub<br/>imagen publicada"]
+        build_job --> artifact
+        artifact --> image_job
+        image_job --> registry
+    end
+
     subgraph Entorno["Entorno de Despliegue (Servidor Linux)"]
         subgraph Docker["Docker"]
             container[("<b>Contenedor: facturador-service</b><br/>Aplicación Spring Boot<br/>Puerto Expuesto: 8080")]
@@ -9,4 +19,5 @@ graph TD
         lb[("Load Balancer / Gateway")]
     end
 
+    registry --> container
     lb -- "Tráfico HTTPS:443" --> container

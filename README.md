@@ -134,6 +134,7 @@ mvn clean package
 ```
 
 3. **Ejecutar con Docker**
+El `Dockerfile` es runtime-only: usa el JAR generado en el paso anterior (`target/um.tesoreria.facturador-service.jar`), por lo que hay que compilar antes de construir la imagen.
 ```bash
 docker build -t um-tesoreria-facturador-service .
 docker run -p 8080:8080 um-tesoreria-facturador-service
