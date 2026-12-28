@@ -7,6 +7,25 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2026-12-28
+
+### Changed
+
+- **chore(docker)**: `Dockerfile` pasa a ser runtime-only sobre `eclipse-temurin:25-jre-alpine`; ya no compila con Maven dentro de la imagen y copia `target/um.tesoreria.facturador-service.jar` generado fuera de Docker.
+- **chore(ci)**: los workflows `maven.yml`, `deploy-develop.yml` y `deploy-staging.yml` suben el JAR como artefacto `tesoreria-facturador-jar` tras `verify` y el job `build-image` lo descarga en `target/` antes de hacer `docker build`; en `maven.yml` el job `build-image` ahora depende de `build-and-analyze`.
+- **chore(docker)**: nuevo `.dockerignore` que excluye fuentes, documentación y configuración del repositorio del contexto de build y conserva únicamente el JAR en `target/`.
+- **chore(test)**: `pom.xml` define la propiedad `surefire.forkCount` (default `1` en local) y configura `maven-surefire-plugin` con `forkCount=${surefire.forkCount}` y `reuseForks=true`; en CI `verify` se ejecuta con `-Dsurefire.forkCount=2`.
+
+### Documentación
+
+- `README.md` aclara que el `docker build` local requiere el JAR previamente compilado.
+- `docs/diagrams/despliegue.mmd` incorpora el pipeline CI/CD que construye el JAR, publica la imagen y la despliega en el contenedor.
+
+### Fuente
+
+- Basado en `git diff HEAD` en `.dockerignore`, `Dockerfile`, `.github/workflows/deploy-develop.yml`, `.github/workflows/deploy-staging.yml`, `.github/workflows/maven.yml` y `pom.xml`; versión anterior tomada de `pom.xml` (`0.8.0`).
+- Fecha de release tomada de la fecha del entorno de trabajo.
+
 ## [0.8.0] - 2026-12-17
 
 ### Added
