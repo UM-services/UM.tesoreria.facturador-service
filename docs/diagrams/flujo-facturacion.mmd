@@ -1,6 +1,7 @@
 sequenceDiagram
     autonumber
     participant C as Cliente API
+    participant SEC as Seguridad (JWT + Permisos)
     participant EC as EmisionController
     participant ES as EmisionService
     participant FP as FacturarPagoUseCaseImpl
@@ -14,6 +15,15 @@ sequenceDiagram
     participant W as EnvioFacturacionWorker
     participant SE as tesoreria-sender-service
 
+    Note over C,CORE: Autenticación JWT y permiso (@RequierePermiso) en cada endpoint
+    C->>SEC: Authorization: Bearer <JWT>
+    SEC->>CORE: GET /auth/jwks (validación de firma)
+    CORE-->>SEC: JWKS
+    SEC->>CORE: GET /permisoEfectivo/usuario/{userId}
+    CORE-->>SEC: permisos del usuario
+    SEC->>EC: Request autorizado (o 401 / 403)
+
+    Note over C,EC: GET /api/tesoreria/facturador/facturaOne/{chequeraPagoId} (permiso facturador.procesar)
     C->>+EC: GET /api/tesoreria/facturador/facturaOne/{chequeraPagoId}
     EC->>+ES: facturaOne(chequeraPagoId)
     ES->>+FP: facturarPago(chequeraPagoId)
@@ -85,6 +95,8 @@ sequenceDiagram
     EC-->>-C: 200 OK ConsultarFacturaResponseDto
 
     Note over W,SE: Despacho de envíos (worker con fixedDelay configurable)
+    W->>+CORE: POST /auth/service-token (client credentials, audiencia destino)
+    CORE-->>-W: accessToken de servicio (cacheado)
     W->>+CORE: POST /api/tesoreria/core/chequera/facturacionElectronica/envio/reclamar (lote, leaseSegundos)
     CORE-->>-W: Lote FIFO de envíos reclamados con leaseToken
     loop Hasta la concurrencia configurada (por envío)

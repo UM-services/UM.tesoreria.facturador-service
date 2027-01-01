@@ -1,8 +1,16 @@
 graph TD
     subgraph Entradas["Adaptadores de entrada"]
         cliente["Cliente API"]
+        filtro_jwt["JwtAuthenticationFilter"]
+        permiso_interceptor["PermisoInterceptor (@RequierePermiso)"]
         emision_controller["EmisionController"]
         envio_worker["EnvioFacturacionWorker"]
+    end
+
+    subgraph Seguridad["Seguridad (configuration.security)"]
+        security_config["SecurityConfiguration (JWKS / issuer / audiencia)"]
+        permiso_evaluator["PermisoEvaluator (caché 60 s)"]
+        service_token["ServiceTokenClient (token de servicio)"]
     end
 
     subgraph Aplicacion["Aplicación - procesos"]
@@ -24,6 +32,7 @@ graph TD
     end
 
     subgraph Salida["Adaptadores de salida"]
+        feign_auth["FeignAuthorizationConfig"]
         adapters["ClientAdapter y Mapper"]
         feign["Clientes Feign"]
     end
@@ -34,7 +43,12 @@ graph TD
         sender["tesoreria-sender-service"]
     end
 
-    cliente --> emision_controller
+    cliente --> filtro_jwt
+    filtro_jwt --> security_config
+    filtro_jwt --> permiso_interceptor
+    permiso_interceptor --> emision_controller
+    permiso_interceptor --> permiso_evaluator
+    permiso_evaluator --> core
     emision_controller --> emision_service
     envio_worker --> despachar_envios
     emision_service --> casos_uso
@@ -48,6 +62,9 @@ graph TD
     puertos_out --> adapters
     envio_out --> adapters
     adapters --> feign
+    feign_auth --> feign
+    feign_auth --> service_token
+    service_token --> core
     feign --> core
     feign --> afip
     feign --> sender

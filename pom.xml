@@ -11,7 +11,7 @@
 	</parent>
 	<groupId>ar.edu</groupId>
 	<artifactId>um.facturador-service</artifactId>
-	<version>0.8.1</version>
+	<version>0.9.0</version>
 	<name>UM.tesoreria.facturador-service</name>
 	<description>Spring Boot Microservice Facturador</description>
 	<properties>
@@ -90,7 +90,11 @@
 			<groupId>com.github.ben-manes.caffeine</groupId>
 			<artifactId>caffeine</artifactId>
 		</dependency>
-	</dependencies>
+	        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
+</dependencies>
 
 	<dependencyManagement>
 		<dependencies>

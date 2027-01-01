@@ -1,5 +1,6 @@
 package um.tesoreria.facturador.hexagonal.facturacion.procesos.emision.infrastructure.web.controller;
 
+import um.tesoreria.facturador.configuration.security.RequierePermiso;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -30,16 +31,19 @@ public class EmisionController {
     private final EmisionService emisionService;
 
     /** Endpoints legacy conservados temporalmente; el core ya no los invoca desde el scheduler. */
+    @RequierePermiso("facturador.procesar")
     @GetMapping("/facturaPendientes")
     public ResponseEntity<String> facturaPendientes() {
         return ResponseEntity.ok(emisionService.facturaPendientes());
     }
 
+    @RequierePermiso("facturador.procesar")
     @GetMapping("/facturaOne/{chequeraPagoId}")
     public ResponseEntity<String> facturaOne(@PathVariable Long chequeraPagoId) {
         return ResponseEntity.ok(emisionService.facturaOne(chequeraPagoId));
     }
 
+    @RequierePermiso("facturador.emitir")
     @PostMapping("/emitir")
     public ResponseEntity<EmitirFacturaResponseDto> emitir(@RequestBody EmitirFacturaRequestDto request) {
         if (request == null) {
@@ -68,6 +72,7 @@ public class EmisionController {
         }
     }
 
+    @RequierePermiso("facturador.consultar")
     @GetMapping("/consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}")
     public ResponseEntity<ConsultarFacturaResponseDto> consultar(
             @PathVariable Integer tipoAfip,

@@ -15,6 +15,7 @@
 ![Consul](https://img.shields.io/badge/Consul-service_discovery-F24C53?style=for-the-badge&logo=consul)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-3.3.0-blue?style=for-the-badge&logo=openapi)
 ![JUnit](https://img.shields.io/badge/JUnit-tests-green?style=for-the-badge&logo=junit5&logoColor=white)
+![Spring Security](https://img.shields.io/badge/Spring_Security-JWT-green?style=for-the-badge&logo=springsecurity&logoColor=white)
 [![UM.tesoreria.facturador-service CI](https://github.com/UM-services/UM.tesoreria.facturador-service/actions/workflows/maven.yml/badge.svg)](https://github.com/UM-services/UM.tesoreria.facturador-service/actions/workflows/maven.yml)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=UM-services_UM.tesoreria.facturador-service&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=UM-services_UM.tesoreria.facturador-service)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=UM-services_UM.tesoreria.facturador-service&metric=coverage)](https://sonarcloud.io/summary/new_code?id=UM-services_UM.tesoreria.facturador-service)
@@ -40,13 +41,14 @@ bajo `um.tesoreria.facturador.hexagonal.facturacion`:
 - **Gateways** (`gateways`): integración externa `afip` (facturación electrónica), con el mismo patrón de puertos y adaptadores.
 - **Procesos** (`procesos`): `emision` (facturación de cuotas y pendientes) y `envio` (despacho de envíos reclamados al core y envío al sender). `emision` expone su controlador REST sin scheduler automático; `envio` no expone controlador REST y utiliza el worker `EnvioFacturacionWorker`.
 - **Soporte** (`infrastructure.client.support`): `Jsonifier` y `Jsonifyable` para logging estructurado.
-- **Configuration**: configuración de Spring, OpenFeign, Consul y propiedades de envío (`FacturacionEnvioProperties`).
+- **Configuration**: configuración de Spring, OpenFeign, Consul, propiedades de envío (`FacturacionEnvioProperties`) y seguridad (`configuration.security`: filtro JWT, interceptor de permisos, evaluador contra core y cliente de tokens de servicio).
 
 ### Flujo de Datos
-1. `EmisionController` recibe las peticiones HTTP de emisión y consulta; el `EnvioFacturacionWorker` dispara periódicamente el despacho de envíos.
-2. El servicio de aplicación o el caso de uso de despacho delega en los casos de uso del proceso.
-3. Los casos de uso obtienen datos a través de los slices de datos, del gateway AFIP y de los clientes de envío (`EnvioFacturacionCoreClient` y `ReciboEnvioClient`).
-4. Los adaptadores de salida traducen entre el modelo de dominio y los DTOs de los servicios externos.
+1. `JwtAuthenticationFilter` valida el JWT (salvo `/actuator/health`, `/actuator/health/**` y `/error`) y `PermisoInterceptor` verifica el `@RequierePermiso` del endpoint contra `PermisoEvaluator` (core `/permisoEfectivo/usuario/{userId}`).
+2. `EmisionController` recibe las peticiones HTTP autenticadas de emisión y consulta; el `EnvioFacturacionWorker` dispara periódicamente el despacho de envíos.
+3. El servicio de aplicación o el caso de uso de despacho delega en los casos de uso del proceso.
+4. Los casos de uso obtienen datos a través de los slices de datos, del gateway AFIP y de los clientes de envío (`EnvioFacturacionCoreClient` y `ReciboEnvioClient`).
+5. Los adaptadores de salida traducen entre el modelo de dominio y los DTOs de los servicios externos. `FeignAuthorizationConfig` reenvía el `Authorization` del request o, en tareas sin contexto HTTP, inyecta un JWT de servicio obtenido por `ServiceTokenClient`.
 
 ## 🚀 Stack Tecnológico
 
@@ -57,6 +59,7 @@ bajo `um.tesoreria.facturador.hexagonal.facturacion`:
 - Maven 3.9+
 
 ### Herramientas y Utilidades
+- Spring Security OAuth2 JOSE (validación JWT/JWK)
 - SpringDoc OpenAPI 3.3.0
 - Spring AOP
 - Spring Validation
@@ -73,10 +76,27 @@ bajo `um.tesoreria.facturador.hexagonal.facturacion`:
 ## 🔄 API Endpoints
 
 ### Facturación
-- `POST /api/tesoreria/facturador/emitir`: Emite una factura en AFIP. Recibe `tipo_documento`, `documento`, `tipo_afip`, `punto_venta`, `total`, `neto` e `id_condicion_iva`, y devuelve `resultado`, `cae`, `vencimiento_cae`, `numero_comprobante` y `mensaje`.
-- `GET /api/tesoreria/facturador/consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}`: Consulta un comprobante en AFIP y devuelve sus datos normalizados (`encontrado`, `mensaje`, `numeroComprobante`, `cae`, `vencimientoCae`, `resultado`, `importe`, `documento`).
-- `GET /api/tesoreria/facturador/facturaPendientes`: Procesa facturas pendientes (endpoint legacy conservado temporalmente)
-- `GET /api/tesoreria/facturador/facturaOne/{chequeraPagoId}`: Procesa una factura específica (endpoint legacy conservado temporalmente)
+- `POST /api/tesoreria/facturador/emitir`: Emite una factura en AFIP. Requiere permiso `facturador.emitir`. Recibe `tipo_documento`, `documento`, `tipo_afip`, `punto_venta`, `total`, `neto` e `id_condicion_iva`, y devuelve `resultado`, `cae`, `vencimiento_cae`, `numero_comprobante` y `mensaje`.
+- `GET /api/tesoreria/facturador/consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}`: Consulta un comprobante en AFIP. Requiere permiso `facturador.consultar`. Devuelve sus datos normalizados (`encontrado`, `mensaje`, `numeroComprobante`, `cae`, `vencimientoCae`, `resultado`, `importe`, `documento`).
+- `GET /api/tesoreria/facturador/facturaPendientes`: Procesa facturas pendientes (endpoint legacy conservado temporalmente). Requiere permiso `facturador.procesar`.
+- `GET /api/tesoreria/facturador/facturaOne/{chequeraPagoId}`: Procesa una factura específica (endpoint legacy conservado temporalmente). Requiere permiso `facturador.procesar`.
+
+Todos los endpoints requieren `Authorization: Bearer <JWT>`; los usuarios con `ROLE_SERVICE` pueden invocar endpoints cuyo `@RequierePermiso` tenga `permitirServicio = true` (default). Sin token o con token inválido/expirado se responde `401` con `{"error":"Unauthorized","message":"Token requerido o inválido"}`; sin permiso se responde `403`.
+
+### Configuración de seguridad y observabilidad
+
+| Propiedad | Variable de entorno | Default | Descripción |
+|---|---|---|---|
+| `app.security.enabled` | — | `true` | Habilita filtro JWT e interceptor de permisos. |
+| `app.security.jwk-set-uri` | — | `http://tesoreria-core-service:8092/api/tesoreria/core/auth/jwks` | JWKS para validar JWT. |
+| `app.security.issuer` | — | `tesoreria-core` | Issuer esperado. |
+| `app.security.audiences` | — | `tesoreria,tesoreria-facturador-service` | Audiencias aceptadas (lista separada por comas). |
+| `app.core.base-url` | — | `http://tesoreria-core-service:8092/api/tesoreria/core` | Base de core para permisos y tokens de servicio. |
+| `APP_SERVICE_CLIENT_ID` | `APP_SERVICE_CLIENT_ID` | vacío | Client ID para `POST /auth/service-token` en llamadas Feign sin request. |
+| `APP_SERVICE_CLIENT_SECRET` | `APP_SERVICE_CLIENT_SECRET` | vacío | Client secret para tokens de servicio. |
+| `APP_LOGGING` | `APP_LOGGING` | `info` | Nivel de logging de la aplicación y Spring Cloud. |
+| `APP_SWAGGER_ENABLED` | `APP_SWAGGER_ENABLED` | `false` | Habilita `/v3/api-docs` y Swagger UI. |
+| `management.endpoints.web.exposure.include` | — | `health,info` | Endpoints Actuator expuestos; probes de health habilitados y `show-details: never`. |
 
 ### Características Principales
 - Integración con Consul para registro de servicios
@@ -102,16 +122,18 @@ bajo `um.tesoreria.facturador.hexagonal.facturacion`:
 
 #### Configuración del envío (`tesoreria.facturacion-electronica.envio`)
 
-| Propiedad | Variable de entorno | Default | Descripción |
-|---|---|---|---|
-| `enabled` | `APP_FACTURACION_ENVIO_ENABLED` | `true` | Habilita el despacho de envíos. |
-| `worker-delay-ms` | `APP_FACTURACION_ENVIO_WORKER_DELAY_MS` | `5000` | `fixedDelay` del worker en milisegundos. |
-| `lote` | `APP_FACTURACION_ENVIO_LOTE` | `50` | Cantidad de envíos reclamados por lote al core. |
-| `concurrencia` | `APP_FACTURACION_ENVIO_CONCURRENCIA` | `4` | Hilos concurrentes de envío dentro del lote. |
-| `max-por-minuto` | `APP_FACTURACION_ENVIO_MAX_POR_MINUTO` | `120` | Ritmo máximo de envíos por minuto (`LimitadorTasa`). |
-| `lease-segundos` | `APP_FACTURACION_ENVIO_LEASE_SEGUNDOS` | `300` | Duración del lease solicitado al core al reclamar. |
-| `max-intentos` | `APP_FACTURACION_ENVIO_MAX_INTENTOS` | `8` | Intentos máximos antes de convertir un error transitorio en `ERROR_DEFINITIVO` (`REINTENTOS_AGOTADOS`). |
-| `backoff-minutos` | — | `[1, 5, 15, 60, 360, 720, 1440]` | Minutos de espera por intento para errores transitorios (configurado en `bootstrap.yml`). |
+Los valores por defecto están definidos en `FacturacionEnvioProperties`; el bloque explícito de esta sección fue retirado de `bootstrap.yml` en 0.9.0.
+
+| Propiedad | Default | Descripción |
+|---|---|---|
+| `enabled` | `true` | Habilita el despacho de envíos. |
+| `worker-delay-ms` | `5000` | `fixedDelay` del worker en milisegundos. |
+| `lote` | `50` | Cantidad de envíos reclamados por lote al core. |
+| `concurrencia` | `4` | Hilos concurrentes de envío dentro del lote. |
+| `max-por-minuto` | `120` | Ritmo máximo de envíos por minuto (`LimitadorTasa`). |
+| `lease-segundos` | `300` | Duración del lease solicitado al core al reclamar. |
+| `max-intentos` | `8` | Intentos máximos antes de convertir un error transitorio en `ERROR_DEFINITIVO` (`REINTENTOS_AGOTADOS`). |
+| `backoff-minutos` | `[1, 5, 15, 60, 360, 720, 1440]` | Minutos de espera por intento para errores transitorios. |
 
 ## 🛠️ Desarrollo
 

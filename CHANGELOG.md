@@ -7,6 +7,32 @@ Todos los cambios notables en este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2027-01-01
+
+### Added
+
+- **feat(security)**: autenticación JWT en `SecurityConfiguration` (`spring-security-oauth2-jose`) con `NimbusJwtDecoder` contra `app.security.jwk-set-uri`, validación de `issuer` (`app.security.issuer`) y audiencias (`app.security.audiences`, default `tesoreria,tesoreria-facturador-service`); `JwtAuthenticationFilter` valida `Authorization: Bearer`, carga `roles`/`authorities` y responde `401` JSON `{"error":"Unauthorized","message":"Token requerido o inválido"}`.
+- **feat(security)**: autorización por permiso con `@RequierePermiso`, `PermisoInterceptor` y `PermisoEvaluator` (consulta `GET /permisoEfectivo/usuario/{userId}` en core con caché de 60 s por usuario); `ROLE_SERVICE` puede omitir el permiso cuando `permitirServicio` es `true`.
+- **feat(emision)**: permisos aplicados en `EmisionController`: `facturador.procesar` en `GET /facturaPendientes` y `GET /facturaOne/{chequeraPagoId}`, `facturador.emitir` en `POST /emitir` y `facturador.consultar` en `GET /consultar/{tipoAfip}/{puntoVenta}/{numeroComprobante}`.
+- **feat(security)**: `FeignAuthorizationConfig` propaga el `Authorization` del request HTTP a las llamadas Feign; sin request (workers/jobs) obtiene un JWT de servicio desde core (`POST /auth/service-token`, client credentials) mediante `ServiceTokenClient`, con caché por audiencia y sólo para servicios internos conocidos.
+- **feat(config)**: `bootstrap.yml` permite controlar logging con `APP_LOGGING` (default `info`) y Swagger/OpenAPI con `APP_SWAGGER_ENABLED` (default `false`).
+
+### Changed
+
+- **chore(actuator)**: `management.endpoints.web.exposure.include` pasa a `health,info`; se habilitan probes de health y `show-details: never`.
+- **chore(config)**: se retira el bloque explícito `tesoreria.facturacion-electronica.envio` de `bootstrap.yml`; los defaults siguen definidos en `FacturacionEnvioProperties` y el worker conserva su fallback `5000` ms.
+- **chore(test)**: `src/test/resources/application.yml` desactiva `app.security.enabled` para los tests.
+
+### Documentación
+
+- `README.md` documenta seguridad JWT/permisos, propagación de identidad a Feign, configuración de Swagger/Actuator y variables de entorno.
+- `docs/diagrams/arquitectura-general.mmd` y `docs/diagrams/flujo-facturacion.mmd` incorporan el filtro JWT, el interceptor de permisos y la propagación de tokens en Feign.
+
+### Fuente
+
+- Basado en `git diff HEAD` en `pom.xml`, `src/main/java/um/tesoreria/facturador/configuration`, `EmisionController.java`, `src/main/resources/bootstrap.yml` y `src/test/resources/application.yml`; versión anterior tomada de `pom.xml` (`0.8.1`).
+- Fecha de release tomada de la fecha del entorno de trabajo.
+
 ## [0.8.1] - 2026-12-28
 
 ### Changed
